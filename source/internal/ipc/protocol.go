@@ -15,6 +15,11 @@ import (
 const MaxMessage = 4096
 const Version = 1
 
+// MaxText is the workbook rule for message text: 1-512 bytes of valid UTF-8.
+// MaxMessage (4096) bounds the whole encoded frame; MaxText bounds the text
+// itself (CW1 feedback: a 600-character message was accepted).
+const MaxText = 512
+
 var ErrUnimplemented = errors.New("TODO Week 4: implement IPC")
 
 type Message struct {
@@ -43,6 +48,9 @@ func (m Message) Validate() error {
 	}
 	if m.Text == "" {
 		return errors.New("message text cannot be empty")
+	}
+	if len(m.Text) > MaxText {
+		return fmt.Errorf("message text exceeds %d bytes", MaxText)
 	}
 	if !utf8.ValidString(m.Text) {
 		return errors.New("message text must be valid UTF-8")
