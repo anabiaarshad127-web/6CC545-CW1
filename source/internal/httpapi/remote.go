@@ -6,8 +6,8 @@ import (
 	"strings"
 	"time"
 
-	"example.edu/cw1/internal/rpcfiles"
-	"example.edu/cw1/internal/state"
+	"example.edu/6cc545/cw1/internal/rpcfiles"
+	"example.edu/6cc545/cw1/internal/state"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 )

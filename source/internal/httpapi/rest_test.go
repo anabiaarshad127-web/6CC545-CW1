@@ -1,7 +1,7 @@
 package httpapi
 
 import (
-	"example.edu/cw1/internal/state"
+	"example.edu/6cc545/cw1/internal/state"
 	"net/http/httptest"
 	"strings"
 	"testing"

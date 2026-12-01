@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"example.edu/cw1/internal/config"
+	"example.edu/6cc545/cw1/internal/config"
 )
 
 type Peer struct {

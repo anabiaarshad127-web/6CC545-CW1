@@ -1,4 +1,4 @@
-module example.edu//cw1
+module example.edu/6cc545/cw1
 
 go 1.25.0
 

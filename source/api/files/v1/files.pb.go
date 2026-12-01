@@ -202,7 +202,7 @@ const file_files_proto_rawDesc = "" +
 	"\x05files\x18\x01 \x03(\v2\x1a.cw1.files.v1.FileMetadataR\x05files\x12\x17\n" +
 	"\anode_id\x18\x02 \x01(\tR\x06nodeId2[\n" +
 	"\vFileService\x12L\n" +
-	"\tListFiles\x12\x1e.cw1.files.v1.ListFilesRequest\x1a\x1f.cw1.files.v1.ListFilesResponseB-Z+example.edu/cw1/api/files/v1;filesv1b\x06proto3"
+	"\tListFiles\x12\x1e.cw1.files.v1.ListFilesRequest\x1a\x1f.cw1.files.v1.ListFilesResponseB-Z+example.edu/6cc545/cw1/api/files/v1;filesv1b\x06proto3"
 
 var (
 	file_files_proto_rawDescOnce sync.Once

@@ -2,7 +2,7 @@ package state
 
 import (
 	"errors"
-	"example.edu/cw1/internal/model"
+	"example.edu/6cc545/cw1/internal/model"
 	"fmt"
 	"sync"
 	"testing"

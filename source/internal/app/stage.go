@@ -12,13 +12,13 @@ import (
 	"os"
 	"sync"
 
-	filesv1 "example.edu/cw1/api/files/v1"
-	"example.edu/cw1/internal/config"
-	"example.edu/cw1/internal/httpapi"
-	"example.edu/cw1/internal/ipc"
-	"example.edu/cw1/internal/model"
-	"example.edu/cw1/internal/rpcfiles"
-	"example.edu/cw1/internal/state"
+	filesv1 "example.edu/6cc545/cw1/api/files/v1"
+	"example.edu/6cc545/cw1/internal/config"
+	"example.edu/6cc545/cw1/internal/httpapi"
+	"example.edu/6cc545/cw1/internal/ipc"
+	"example.edu/6cc545/cw1/internal/model"
+	"example.edu/6cc545/cw1/internal/rpcfiles"
+	"example.edu/6cc545/cw1/internal/state"
 	"google.golang.org/grpc"
 )
 

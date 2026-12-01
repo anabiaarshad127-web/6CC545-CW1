@@ -1,7 +1,7 @@
 package state
 
 import (
-	"example.edu/cw1/internal/model"
+	"example.edu/6cc545/cw1/internal/model"
 	"strings"
 	"testing"
 )

@@ -9,7 +9,7 @@ import (
 	"io"
 	"unicode/utf8"
 
-	"example.edu/cw1/internal/config"
+	"example.edu/6cc545/cw1/internal/config"
 )
 
 const MaxMessage = 4096

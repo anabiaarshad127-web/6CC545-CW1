@@ -5,7 +5,7 @@ import (
 	"sort"
 	"sync"
 
-	"example.edu/cw1/internal/model"
+	"example.edu/6cc545/cw1/internal/model"
 )
 
 // Catalog stores file metadata, not the actual file contents.

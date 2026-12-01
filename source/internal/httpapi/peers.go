@@ -4,8 +4,8 @@ import (
 	"errors"
 	"net/http"
 
-	"example.edu/cw1/internal/model"
-	"example.edu/cw1/internal/state"
+	"example.edu/6cc545/cw1/internal/model"
+	"example.edu/6cc545/cw1/internal/state"
 )
 
 func Peers(s *state.Registry) http.HandlerFunc {

@@ -1,6 +1,6 @@
 syntax = "proto3";
 package cw1.files.v1;
-option go_package = "example.edu//cw1/api/files/v1;filesv1";
+option go_package = "example.edu/6cc545/cw1/api/files/v1;filesv1";
 
 // The caller ID is an unverified claim in CW1, NOT authentication.
 message ListFilesRequest { string requester_id = 1; }

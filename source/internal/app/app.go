@@ -3,8 +3,8 @@ package app
 import (
 	"context"
 	"errors"
-	"example.edu/cw1/internal/config"
-	"example.edu/cw1/internal/httpapi"
+	"example.edu/6cc545/cw1/internal/config"
+	"example.edu/6cc545/cw1/internal/httpapi"
 	"fmt"
 	"log"
 	"net"

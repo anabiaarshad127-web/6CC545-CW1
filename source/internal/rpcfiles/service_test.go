@@ -2,9 +2,9 @@ package rpcfiles
 
 import (
 	"context"
-	pb "example.edu/cw1/api/files/v1"
-	"example.edu/cw1/internal/model"
-	"example.edu/cw1/internal/state"
+	pb "example.edu/6cc545/cw1/api/files/v1"
+	"example.edu/6cc545/cw1/internal/model"
+	"example.edu/6cc545/cw1/internal/state"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"

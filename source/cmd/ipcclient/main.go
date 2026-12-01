@@ -3,7 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
-	"example.edu/cw1/internal/ipc"
+	"example.edu/6cc545/cw1/internal/ipc"
 	"flag"
 	"fmt"
 	"os"

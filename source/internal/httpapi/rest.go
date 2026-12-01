@@ -4,7 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
-	"example.edu/cw1/internal/state"
+	"example.edu/6cc545/cw1/internal/state"
 	"io"
 	"mime"
 	"net/http"
