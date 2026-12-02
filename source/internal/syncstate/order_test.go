@@ -72,3 +72,35 @@ func TestNextVersionOverflow(t *testing.T) {
 		t.Fatal("overflow not detected")
 	}
 }
+
+// Review case: node-b and node-c both at version 5 with different content.
+// node-c wins in either arrival order; the same writer and version with
+// different content is an equivocation in either order.
+func TestEqualVersionFiveTieBreakAndEquivocation(t *testing.T) {
+	b, c := rec("same.txt", 5, "node-b", "b"), rec("same.txt", 5, "node-c", "c")
+	for _, order := range [][2]Versioned{{b, c}, {c, b}} {
+		plan, err := Plan([]Versioned{order[0]}, []Versioned{order[1]})
+		if err != nil {
+			t.Fatal(err)
+		}
+		winner := order[0]
+		if len(plan) == 1 {
+			winner = plan[0]
+		}
+		t.Logf("held %s v%d, received %s v%d -> keep %s v%d", order[0].WriterID, order[0].Version, order[1].WriterID, order[1].Version, winner.WriterID, winner.Version)
+		if winner != c {
+			t.Fatalf("order %s then %s chose %+v", order[0].WriterID, order[1].WriterID, winner)
+		}
+	}
+	x, y := rec("same.txt", 5, "node-c", "c"), rec("same.txt", 5, "node-c", "d")
+	for _, order := range [][2]Versioned{{x, y}, {y, x}} {
+		_, conflicts, err := PlanWithConflicts([]Versioned{order[0]}, []Versioned{order[1]})
+		t.Logf("held node-c v5 %s..., received node-c v5 %s... -> conflicts %d err %v", order[0].SHA256[:4], order[1].SHA256[:4], len(conflicts), err)
+		if err != nil || len(conflicts) != 1 {
+			t.Fatalf("equivocation not reported: %v %v", conflicts, err)
+		}
+		if _, err := Compare(order[0], order[1]); !errors.Is(err, ErrEquivocation) {
+			t.Fatalf("Compare: %v", err)
+		}
+	}
+}

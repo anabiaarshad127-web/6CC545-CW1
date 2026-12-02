@@ -1,6 +1,7 @@
 # Run docker compose from the submission root, which contains source/.
 # Pin a staff-approved supported image and record its digest for release.
 ARG GO_IMAGE=golang:1.27.3-bookworm
+ARG RUNTIME_IMAGE=debian:bookworm-slim
 FROM ${GO_IMAGE} AS build
 WORKDIR /src
 COPY source/go.mod source/go.sum ./
@@ -19,7 +20,7 @@ RUN CGO_ENABLED=1 go test -race ./... -count=1 -timeout 60s
 FROM build AS acceptance
 RUN CGO_ENABLED=1 go test -race -tags acceptance ./... -count=1 -timeout 120s
 
-FROM debian:bookworm-slim AS runtime
+FROM ${RUNTIME_IMAGE} AS runtime
 RUN mkdir -p /app /data && chown -R 65532:65532 /app /data
 COPY --from=build /out/node /app/node
 COPY --from=build /out/probe /app/probe

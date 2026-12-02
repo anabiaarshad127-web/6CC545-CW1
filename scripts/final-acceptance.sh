@@ -17,6 +17,7 @@ test -z "$(git status --porcelain)" && echo "working tree clean" || echo "WARNIN
 echo; echo "################ Go checks (CW2-RT0, AT1, AT2, AT4-AT7 package and node tests)"
 cd source
 step go version; go version
+step "go env GOVERSION GOTOOLCHAIN"; go env GOVERSION GOTOOLCHAIN | tr '\n' ' '; echo; grep -E '^(go|toolchain) ' go.mod
 step go env GOOS GOARCH CGO_ENABLED CC; go env GOOS GOARCH CGO_ENABLED CC | tr '\n' ' '; echo
 step go mod verify; go mod verify
 step go build ./...; go build ./... && echo ok
@@ -30,6 +31,9 @@ cd ..
 
 echo; echo "################ CW2-AT3: Compose configurations"
 step docker compose version; docker compose version
+RUNTIME_IMAGE=$(grep -E '^RUNTIME_IMAGE=' .env 2>/dev/null | cut -d= -f2); GI=$(grep -E '^GO_IMAGE=' .env 2>/dev/null | cut -d= -f2)
+for i in "${GI:-golang:1.27.3-bookworm}" "${RUNTIME_IMAGE:-debian:bookworm-slim}"; do echo "base image $i $(docker image inspect --format '{{if .RepoDigests}}{{index .RepoDigests 0}}{{else}}{{.Id}} (local){{end}}' "$i" 2>/dev/null)"; done
+docker run --rm "${GI:-golang:1.27.3-bookworm}" go env GOVERSION | sed 's/^/Go in the build image: /'
 step "docker compose config --quiet   # cleartext lab profile"; docker compose config --quiet && echo valid
 if [ -e secrets ]; then echo "secrets/ exists: move it away (devcert never overwrites) and rerun"; exit 1; fi
 # devcert sets the modes the non-root containers need; the private parent
@@ -90,4 +94,6 @@ GO_IMAGE=$(grep -E '^GO_IMAGE=' .env 2>/dev/null | cut -d= -f2); GO_IMAGE=${GO_I
 for v in data-a data-b data-c; do step "find (volume cw2-secure_$v) -name '.tmp-*'   # no partial files"
   docker run --rm -v cw2-secure_$v:/d:ro "$GO_IMAGE" sh -c 'find /d -name ".tmp-*"; ls /d/files /d/state'; done
 step "$C down   (volumes kept; down -v deletes them)"; $C down
+echo; echo "################ CW2-AT6: conflict policy at version 5 in both arrival orders (own transcript: evidence/week10/conflict-run.txt)"
+bash scripts/week10-conflict-check.sh
 echo "Delete secrets/ after the lab. It must never be committed or archived."

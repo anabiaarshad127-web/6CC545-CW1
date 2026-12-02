@@ -11,6 +11,7 @@ x-node: &node
     dockerfile: Dockerfile
     args:
       GO_IMAGE: ${GO_IMAGE:-golang:1.27.3-bookworm}
+      RUNTIME_IMAGE: ${RUNTIME_IMAGE:-debian:bookworm-slim}
       APP_PACKAGE: ${APP_PACKAGE:-./cmd/node}
   init: true
   read_only: true

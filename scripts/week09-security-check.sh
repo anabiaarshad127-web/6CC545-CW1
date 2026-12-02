@@ -16,7 +16,7 @@ wait_healthy() { for _ in $(seq 1 60); do healthy "$1" && { echo "ok: $1 healthy
 
 echo "Date: $(date -u +%Y-%m-%dT%H:%M:%SZ)  Commit: $(git rev-parse HEAD)"
 step docker compose version; docker compose version
-step go version; (cd source && go version)
+step "go env GOVERSION"; (cd source && go env GOVERSION)
 
 if [ -e secrets ]; then
   echo "secrets/ exists; devcert never overwrites. Move it away to rotate, then rerun." ; exit 1
@@ -57,6 +57,40 @@ step "node-b received node-a's event over the peer listener"; curl -s $CA -H @"$
 step "inside node-a: probe the peer listener of node-b WITHOUT a client certificate (must fail)"
 $C exec -T node-a /app/probe -url https://node-b:9444/v1/peer/hello -ca /run/secrets/ca.crt; echo "probe exit $? (non-zero = handshake refused)"
 step "peer ports are not published to the host"; curl -s $CA https://localhost:9444/ ; echo "curl exit $?"
+
+echo; echo "################ Invalid credentials are rejected (client API, node-a)"
+head -c 48 /dev/urandom > "$tmp/forged.key"
+(cd source && go run ./cmd/devtoken -key "$tmp/forged.key" -role writer -sub student -ttl 10m) > "$tmp/forged"
+(cd source && go run ./cmd/devtoken -key ../secrets/jwt.key -role reader -sub student -ttl 1s) > "$tmp/expired"
+(cd source && go run ./cmd/devtoken -key ../secrets/jwt.key -role reader -sub student -ttl 10m -aud other-api) > "$tmp/aud"
+(cd source && go run ./cmd/devtoken -key ../secrets/jwt.key -role reader -sub student -ttl 10m -iss someone-else) > "$tmp/iss"
+sleep 2
+code() { curl -s -o /dev/null -w '%{http_code}' $CA -H "Authorization: Bearer $1" https://localhost:8441/v1/files; }
+echo "valid reader token                      -> $(code "$(cat "$tmp/r")")"
+echo "token signed with a different key       -> $(code "$(cat "$tmp/forged")")"
+echo "expired token (1 s lifetime, 2 s later) -> $(code "$(cat "$tmp/expired")")"
+echo "token for another audience              -> $(code "$(cat "$tmp/aud")")"
+echo "token from another issuer               -> $(code "$(cat "$tmp/iss")")"
+echo "malformed token                         -> $(code not-a-jwt)"
+echo "Basic instead of Bearer                 -> $(curl -s -o /dev/null -w '%{http_code}' $CA -H 'Authorization: Basic c3R1ZGVudDpwYXNz' https://localhost:8441/v1/files)"
+
+echo; echo "################ Certificate validation (client API)"
+(cd source && go run ./cmd/devcert -out "$tmp/rogue") >/dev/null 2>&1 && echo "(a second, untrusted lab CA created in the temp folder)"
+step "curl --cacert <rogue CA> https://localhost:8441/healthz   # server certificate not trusted"; curl -s --cacert "$tmp/rogue/ca.crt" https://localhost:8441/healthz; echo "curl exit $? (non-zero = refused; the rogue CA has the same name but another key, so the signature check fails)"
+step "curl $CA https://wrong-name.test:8441/healthz (resolved to 127.0.0.1)   # name not in the certificate"; curl -s $CA --resolve wrong-name.test:8441:127.0.0.1 https://wrong-name.test:8441/healthz; echo "curl exit $? (60 = name does not match the certificate)"
+step "curl $CA --tls-max 1.2 https://localhost:8441/healthz   # TLS 1.2 refused"; curl -s $CA --tls-max 1.2 https://localhost:8441/healthz; echo "curl exit $? (non-zero = TLS 1.2 refused, protocol version alert)"
+
+echo; echo "################ Peer listener (mutual TLS + identity), reached on the Docker bridge address of node-b"
+ipb=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$($C ps -q node-b)"); echo "node-b bridge address: $ipb (the peer port is not published to the host)"
+P="--resolve node-b:9444:$ipb https://node-b:9444/v1/peer/catalog"
+(cd source && go run ./cmd/devtoken -key ../secrets/jwt.key -role reader -sub node-a -ttl 10m) > "$tmp/pa"
+(cd source && go run ./cmd/devtoken -key ../secrets/jwt.key -role reader -sub node-c -ttl 10m) > "$tmp/pc"
+step "node-a certificate + node-a token (authorised node)"; curl -s -o /dev/null -w 'HTTP %{http_code}\n' $CA --cert secrets/node-a/server.crt --key secrets/node-a/server.key -H "Authorization: Bearer $(cat "$tmp/pa")" $P
+step "no client certificate"; curl -s -o /dev/null -w 'HTTP %{http_code}\n' $CA -H "Authorization: Bearer $(cat "$tmp/pa")" $P; echo "curl exit $?"
+step "client certificate from the rogue CA"; curl -s -o /dev/null -w 'HTTP %{http_code}\n' $CA --cert "$tmp/rogue/node-a/server.crt" --key "$tmp/rogue/node-a/server.key" -H "Authorization: Bearer $(cat "$tmp/pa")" $P; echo "curl exit $?"
+step "node-a certificate + a token for node-c (identity mismatch)"; curl -s -w '\nHTTP %{http_code}\n' $CA --cert secrets/node-a/server.crt --key secrets/node-a/server.key -H "Authorization: Bearer $(cat "$tmp/pc")" $P
+step "node-a certificate + forged token"; curl -s -w '\nHTTP %{http_code}\n' $CA --cert secrets/node-a/server.crt --key secrets/node-a/server.key -H "Authorization: Bearer $(cat "$tmp/forged")" $P
+
 step "logs contain no credentials: grep -c -E 'eyJ|Bearer|PRIVATE KEY'"; $C logs --no-color | grep -c -E 'eyJ|Bearer|PRIVATE KEY'
 step "$C stop   # SIGTERM"; $C stop
 $C logs --no-color | grep -E 'stopped cleanly' | tail -3
