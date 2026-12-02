@@ -335,6 +335,83 @@ These results support the successful remote metadata-listing path. They do not, 
 
 ---
 
+## Week 4 update — CW1 feedback fixes
+
+Two problems from the CW1 feedback were fixed at the start of CW2, because peers talk to each other concurrently in CW2.
+
+### Concurrent TCP server
+
+In CW1, `ServeTCP` handled each connection inside the accept loop, so one idle client blocked every other message for up to the timeout. Each accepted connection now runs in its own goroutine. At most 32 connections (`MaxTCPConns`) are served at once. When all 32 slots are busy, the accept loop waits for a free slot, so extra clients wait in the kernel backlog instead of being refused. A connection must send its first byte within a quarter of the timeout (500 ms with the default 2 s) and finish within the full timeout. This releases the slots held by idle clients quickly.
+
+### Text length rule
+
+Message text must now be 1 to 512 bytes of valid UTF-8 (`MaxText`). The 4,096-byte limit still applies to the whole encoded frame. A 600-character message, which CW1 accepted, is now rejected.
+
+### Verification
+
+`TestCW1Fix_64IdleConnectionsThenValidMessage` repeats the marker's live check. It opens 64 idle connections and then sends one valid message with a 5 s client timeout. The message was acknowledged after about 0.94 s, and the server closed all 64 idle connections. Other tests check that one idle client does not delay another, that no more than 32 handlers run at once, that shutdown with idle connections returns immediately, and the text length boundaries (512 bytes accepted, 513 rejected).
+
+---
+
+## Week 6 — Indirect Communication (Publish/Subscribe Events)
+
+### Event contract
+
+`internal/events` follows the supplied wireframe. An event has four string fields and nothing else:
+
+| Field | Meaning |
+|---|---|
+| `ID` | Unique within the origin node's history: `<node>-<start time in base 36>-<counter>`, so IDs do not repeat after a restart. |
+| `Kind` | The topic, 1 to 64 printable characters. |
+| `Origin` | The node where the fact happened. |
+| `Name` | The affected file. |
+
+Events carry metadata only: no file content, tokens or keys. Each field is limited to 256 bytes. `file.added` is a completed fact: in Week 6 it means "the node's catalogue accepted this metadata record", and from Week 7 it means "the storage commit succeeded". `peer.file.added` means "a peer told us about its own `file.added`".
+
+### Delivery policy
+
+- Each subscriber has its own queue (`-event-buffer`, default 64). Two subscribers each receive every event (fan-out).
+- `Publish` never waits. If a subscriber's queue is full, that subscriber misses the new event (drop-newest) and the others still get it. `Publish` returns exact `Delivered` and `Dropped` counts for the call.
+- Delivered means accepted into a queue, not processed. The bus is in memory: there is no replay after a crash and no exactly-once guarantee. Missed notifications are repaired later by comparing current state (Week 10 reconciliation).
+- After `Close`, `Publish` and `Subscribe` return `ErrClosed`.
+
+### Ownership and shutdown
+
+The bus owns every channel and is the only code that closes one. `Publish`, `Cancel` and `Close` all take the same mutex; `Publish` uses non-blocking sends while holding it, so it never waits for a reader under the lock. A send and a close on the same channel cannot overlap, and a channel is removed from the map before it is closed, so it is closed once. `Cancel` is idempotent (`sync.Once`), and events already queued can still be drained after it. On shutdown the node closes its listeners, then closes the bus; the consumers see their channels close and return; the node then waits for every goroutine.
+
+### Consumers in the node
+
+One bus is created in `Wire` and shared by all publishers. Two consumers subscribe to each kind:
+
+- audit: one JSON log line per event (`id`, `kind`, `origin`, `name`)
+- counter: counts per kind and keeps the last 100 events for `GET /v1/events`
+
+### Application operation
+
+`POST /v1/files` registers one metadata record (`application/json`, the CW1 `FileMetadata` shape). The record is validated, added to the catalogue, and only then is `file.added` published. A rejected record gets 400 `invalid_file_metadata` and no event. Week 7 replaces this route with a verified content upload.
+
+### Peer notification (Forward)
+
+`Bus.Forward` runs one worker that subscribes to `file.added` and offers each event to a transport callback. In Week 6 the callback is the CW1 TCP client, and the targets are given with `-notify host:port` (loopback only, closed local lab). The text of the TCP message is `cw2-event <event JSON>`.
+
+| Setting | Value |
+|---|---|
+| Deadline per attempt | 2 s |
+| Attempts per event | 3, with 100 ms then 200 ms backoff |
+| After the last failure | the event is dropped and `forward_dropped` is counted |
+
+The receiver checks the event, ignores events from itself, ignores an (origin, ID) pair it has seen among the last 256, and publishes it locally as `peer.file.added`. That kind is never forwarded, so an event cannot loop between nodes. A retry may repeat delivery to a peer that already got it; the dedupe window absorbs that.
+
+### Endpoint
+
+`GET /v1/events?kind=<kind>` returns the recent events and counters: `queue_delivered`, `queue_dropped`, `publish_failed`, `forward_sent`, `forward_retried`, `forward_dropped`, `subscribers` and the counter consumer's per-kind totals. `kind` must be a valid topic or the response is 400 `invalid_kind`.
+
+### Verification
+
+The supplied `contract_test.go` (acceptance tag) and `internal/events/bus_test.go` cover fan-out against work sharing, drop-newest, draining after cancel, publish while subscribers join and leave (50 rounds), and a failing peer that is retried and then dropped. `internal/app/events_test.go` runs two real nodes: an HTTP request reaches both consumers on node A and node B, a rejected request publishes nothing, a duplicate notification is published once, and an unreachable peer does not delay the HTTP response. Evidence: `evidence/week06/`.
+
+---
+
 ## Cross-cutting limitations
 
 The prototype demonstrates several communication approaches, but it has limitations that should be considered when interpreting its results.

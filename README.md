@@ -31,11 +31,13 @@ If the repository has already been cloned, open a terminal in the existing proje
 - `evidence/week04/evidence-record.md` — Week 4 checkpoint evidence.
 - `evidence/week05/evidence-record.md` — Week 5 checkpoint evidence.
 - `evidence/final-integration/evidence-record.md` — Final integration evidence.
+- `evidence/week06/evidence-record.md` — Week 6 checkpoint evidence (CW2).
 - `docs/architecture.png` — Architecture diagram.
 - `docs/api-and-protocols.md` — HTTP API, messaging and gRPC documentation.
 - `docs/test-results.txt` — Recorded test results.
 - `source/docs/week01-design-note.md` — Week 1 design note.
 - `source/docs/week03-architecture.md` — Week 3 architecture documentation.
+- `source/NOTICE_CW2.md`, `source/docs/cw2-integration.md`, `source/docs/evidence-record-cw2.md`, `source/scripts/check-cw2.sh` — Supplied CW2 teaching material (overlay notice, integration guide, evidence template, check script).
 
 Check that all assessment-required files are present in the submission package before submitting.
 
@@ -158,10 +160,11 @@ The application provides the following endpoints:
 |---|---|
 | `/healthz` | Checks node health and reports its identity. |
 | `/v1/status` | Reads or updates the simulated node status. |
-| `/v1/files` | Lists local file metadata. |
+| `/v1/files` | Lists local file metadata. From Week 6, `POST` registers one metadata record and publishes `file.added`. |
 | `/v1/peers` | Lists or registers peers. |
 | `/v1/messages` | Reads messages accepted by the node. |
 | `/v1/remote-files` | Requests file metadata from a registered peer using gRPC. |
+| `/v1/events` | Week 6: recent events and event counters (`?kind=` filters). |
 
 Check Node A's health:
 
@@ -251,6 +254,35 @@ curl -i http://127.0.0.1:8082/v1/messages
 
 The message inbox keeps a limited recent history in memory. Messages are not stored permanently.
 
+## Events (Week 6)
+
+Each node has one in-memory event bus with a bounded queue per subscriber. Two consumers, an audit logger and a counter, receive every event. Start two nodes that notify each other over the CW1 TCP transport:
+
+```bash
+cd source
+go run ./cmd/node -id node-b -http 127.0.0.1:8082 -tcp 127.0.0.1:7002 -notify 127.0.0.1:7001
+go run ./cmd/node -id node-a -http 127.0.0.1:8081 -tcp 127.0.0.1:7001 -notify 127.0.0.1:7002
+```
+
+Register a metadata record on node A and look at the events on both nodes:
+
+```bash
+curl -s -X POST http://127.0.0.1:8081/v1/files -H 'Content-Type: application/json' \
+  --data '{"name":"notes.txt","size":22,"sha256":"11056dff69c8468787e89fffbd6fae9622d57995d0a2a92161206b274521a2bc","modified_unix":1764633600}'
+curl -s http://127.0.0.1:8081/v1/events
+curl -s http://127.0.0.1:8082/v1/events
+```
+
+Node A shows `file.added` and node B shows `peer.file.added` with the same ID and origin. Delivery policy: a full subscriber queue drops the new event for that subscriber only (counted as `queue_dropped`); a peer that does not answer is tried three times with a 2 s deadline each and then counted as `forward_dropped`. The bus is not durable and does not guarantee exactly-once delivery. `go run ./cmd/eventdemo` shows a slow subscriber next to two fast ones. The full contract is in `docs/api-and-protocols.md`.
+
+Run the Week 6 checks from `source/`:
+
+```bash
+sh scripts/check-cw2.sh smoke
+sh scripts/check-cw2.sh acceptance
+sh scripts/check-cw2.sh race
+```
+
 ## Regenerating Protocol Buffers files
 
 Regenerate the Go bindings only if the Protocol Buffers definitions have changed and the generated files need updating.
@@ -305,3 +337,4 @@ See the following files for more information:
 - `implementation-log.md` — Implementation history and AI-use disclosure.
 - `source/docs/week01-design-note.md` — Week 1 design note.
 - `source/docs/week03-architecture.md` — Week 3 architecture documentation.
+- `source/NOTICE_CW2.md`, `source/docs/cw2-integration.md`, `source/docs/evidence-record-cw2.md`, `source/scripts/check-cw2.sh` — Supplied CW2 teaching material (overlay notice, integration guide, evidence template, check script).

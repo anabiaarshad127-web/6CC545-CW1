@@ -26,4 +26,5 @@ func main() {
 		log.Printf("node stopped: %v", e)
 		os.Exit(1)
 	}
+	log.Printf("node=%s stopped cleanly", c.ID)
 }

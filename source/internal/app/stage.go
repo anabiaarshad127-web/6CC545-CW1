@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"log/slog"
 	"net"
 	"net/http"
 	"os"
@@ -63,8 +64,16 @@ func Wire(ctx context.Context, c config.Config, mux *http.ServeMux) (func(), err
 	}
 
 	mux.HandleFunc("/v1/peers", httpapi.Peers(peers))
-	mux.HandleFunc("/v1/files", httpapi.Files(catalog))
 	mux.HandleFunc("/v1/remote-files", httpapi.RemoteFiles(peers, c.ID, c.Timeout))
+
+	// Week 6: one bus per node, shared by every publisher and consumer.
+	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil)).With("node", c.ID)
+	hub, err := newEventHub(c.ID, c.EventBuffer, logger)
+	if err != nil {
+		return nil, err
+	}
+	mux.HandleFunc("/v1/events", hub.handler())
+	mux.HandleFunc("/v1/files", filesWithRegistration(catalog, hub))
 
 	serviceCtx, cancel := context.WithCancel(ctx)
 	var wg sync.WaitGroup
@@ -72,7 +81,25 @@ func Wire(ctx context.Context, c config.Config, mux *http.ServeMux) (func(), err
 	var grpcServers []*grpc.Server
 	var once sync.Once
 
+	if err := hub.start(&wg); err != nil {
+		cancel()
+		hub.close()
+		return nil, err
+	}
+
 	inbox := state.NewInbox()
+	// record is the CW1 inbox adapter. A Week 6 peer notification arriving on
+	// the same TCP transport goes to the event hub instead of the inbox.
+	record := func(m ipc.Message) {
+		if e, ok := decodeNotice(m.Text); ok {
+			hub.inbound(e)
+			return
+		}
+		inbox.Record(m)
+	}
+	if len(c.Notify) > 0 {
+		hub.forward(serviceCtx, &wg, notifyOverTCP(c.ID, c.Notify, c.Timeout))
+	}
 
 	mux.HandleFunc("/v1/messages", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet {
@@ -91,6 +118,7 @@ func Wire(ctx context.Context, c config.Config, mux *http.ServeMux) (func(), err
 			for _, closer := range closers {
 				_ = closer.Close()
 			}
+			hub.close() // consumers see their channels close and return
 			wg.Wait()
 		})
 	}
@@ -106,7 +134,7 @@ func Wire(ctx context.Context, c config.Config, mux *http.ServeMux) (func(), err
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			if err := ipc.ServeTCP(serviceCtx, listener, c.ID, c.Timeout, inbox.Record); err != nil && serviceCtx.Err() == nil {
+			if err := ipc.ServeTCP(serviceCtx, listener, c.ID, c.Timeout, record); err != nil && serviceCtx.Err() == nil {
 				log.Printf("TCP service stopped: %v", err)
 			}
 		}()

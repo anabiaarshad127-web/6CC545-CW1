@@ -19,6 +19,10 @@ type Config struct {
 	GRPC    string
 	Seed    string
 	Timeout time.Duration
+
+	// Week 6: local event bus and peer notification.
+	EventBuffer int      // capacity of each subscriber queue; 0 means 64
+	Notify      []string // CW1 TCP addresses that receive file.added notifications
 }
 
 // Parse is provided infrastructure; students implement Validate.
@@ -33,6 +37,11 @@ func Parse(args []string, out io.Writer) (Config, error) {
 	f.StringVar(&c.GRPC, "grpc", "", "Week 5: gRPC address; empty disables")
 	f.StringVar(&c.Seed, "seed", "", "Week 3: synthetic metadata JSON file")
 	f.DurationVar(&c.Timeout, "timeout", 2*time.Second, "network operation timeout")
+	f.IntVar(&c.EventBuffer, "event-buffer", 64, "Week 6: subscriber queue capacity (1..1024)")
+	f.Func("notify", "Week 6: TCP address of a peer to notify about file.added (repeatable)", func(v string) error {
+		c.Notify = append(c.Notify, v)
+		return nil
+	})
 	if err := f.Parse(args); err != nil {
 		return c, err
 	}
@@ -85,6 +94,18 @@ func (c Config) Validate() error {
 	for _, item := range optional {
 		if item.address != "" && !ValidAddress(item.address) {
 			return fmt.Errorf("invalid %s address: %q", item.name, item.address)
+		}
+	}
+
+	if c.EventBuffer < 0 || c.EventBuffer > 1024 { // 0 = default (64)
+		return fmt.Errorf("invalid event buffer: %d (1..1024)", c.EventBuffer)
+	}
+	if len(c.Notify) > 8 {
+		return fmt.Errorf("at most 8 -notify peers")
+	}
+	for _, a := range c.Notify {
+		if !ValidAddress(a) {
+			return fmt.Errorf("invalid -notify address: %q", a)
 		}
 	}
 
