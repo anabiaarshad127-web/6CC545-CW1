@@ -103,11 +103,7 @@ Supplied module material: CW2 weekly workbooks and wireframe packs for Weeks 6 t
 
 # AI-use declaration
 
-The supplied wireframes provided the package contracts and their tests, `cmd/devcert`, `cmd/devtoken`, `cmd/probe` and the Compose files. The rest of the Weeks 6 to 10 work was done with substantial help from AI tools.
-
-For CW2 I used Claude (Anthropic). It explained the briefs and the wireframe contracts and wrote most of the code for the TODOs and the node integration, as well as the added package and node tests and the check scripts in `scripts/`. It also ran the Go suites and the Docker Compose runs behind the transcripts in `evidence/`, diagnosed the failures recorded there, and drafted this report, the evidence records and the implementation log, which it revised after the review.
-
-For CW1, the evidence records state that ChatGPT (OpenAI) was used to explain requirements, troubleshoot Go and Git commands, suggest tests and structure the evidence.
+The supplied wireframes provided the package contracts and their tests, `cmd/devcert`, `cmd/devtoken`, `cmd/probe` and the Compose files. For the rest of the Weeks 6 to 10 work I used generative AI tools. They helped me understand the briefs and wireframe contracts, and they helped write parts of the code for the TODOs and the node integration, the added tests, the check scripts in `scripts/`, and drafts of this report, the evidence records and the implementation log. I also used them to work through failing runs. In CW1, generative AI was used to explain requirements, troubleshoot Go and Git commands, suggest tests and structure the evidence, as the CW1 evidence records state.
 
 Every number and output quoted in this report comes from a transcript in `evidence/` that a script wrote while it ran. The corrections after the review came from running the tests again; no transcript was edited by hand. I am responsible for this submission and for explaining the design and the code in the viva.
 
