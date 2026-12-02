@@ -21,9 +21,12 @@ step go version; (cd source && go version)
 if [ -e secrets ]; then
   echo "secrets/ exists; devcert never overwrites. Move it away to rotate, then rerun." ; exit 1
 fi
-umask 077
+# devcert sets the file modes itself: key files must stay readable inside
+# the per-service read-only secret mounts (the containers run as a non-root
+# user), so no restrictive umask here. The private parent folder protects them.
 step "(cd source && go run ./cmd/devcert -out ../secrets)"; (cd source && go run ./cmd/devcert -out ../secrets)
 chmod 700 secrets
+umask 077
 step "ls -ld secrets; ls -l secrets"; ls -ld secrets; ls -l secrets
 step "openssl x509 -in secrets/node-a/server.crt -noout -subject -dates -ext subjectAltName,extendedKeyUsage"
 openssl x509 -in secrets/node-a/server.crt -noout -subject -dates -ext subjectAltName,extendedKeyUsage

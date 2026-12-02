@@ -7,9 +7,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"math/rand/v2"
 	"net"
 	"net/http"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -17,14 +19,35 @@ import (
 	"example.edu/6cc545/cw1/internal/ipc"
 )
 
+// freeAddr returns a loopback address that is free now. Ports come from
+// 20000-31999, below the usual ephemeral range (Linux 32768-60999, Windows
+// and macOS 49152-65535), so an outgoing connection of a node that is
+// already running cannot take a port reserved for a node started later.
+var (
+	portsMu sync.Mutex
+	issued  = map[int]bool{} // never hand out the same port twice in one test binary
+)
+
 func freeAddr(t *testing.T) string {
 	t.Helper()
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
+	portsMu.Lock()
+	defer portsMu.Unlock()
+	for i := 0; i < 500; i++ {
+		port := 20000 + rand.IntN(12000)
+		if issued[port] {
+			continue
+		}
+		ln, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", port))
+		if err != nil {
+			continue
+		}
+		addr := ln.Addr().String()
+		ln.Close()
+		issued[port] = true
+		return addr
 	}
-	defer ln.Close()
-	return ln.Addr().String()
+	t.Fatal("no free loopback port found")
+	return ""
 }
 
 // runNode starts a node with Run and returns a stop function that waits for

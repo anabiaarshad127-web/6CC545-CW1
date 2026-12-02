@@ -32,8 +32,10 @@ echo; echo "################ CW2-AT3: Compose configurations"
 step docker compose version; docker compose version
 step "docker compose config --quiet   # cleartext lab profile"; docker compose config --quiet && echo valid
 if [ -e secrets ]; then echo "secrets/ exists: move it away (devcert never overwrites) and rerun"; exit 1; fi
-umask 077
+# devcert sets the modes the non-root containers need; the private parent
+# folder (0700) protects the files on the host.
 step "(cd source && go run ./cmd/devcert -out ../secrets)"; (cd source && go run ./cmd/devcert -out ../secrets); chmod 700 secrets
+umask 077
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 for r in reader writer; do (cd source && go run ./cmd/devtoken -key ../secrets/jwt.key -role $r -sub student -ttl 15m) > "$tmp/$r"; printf 'Authorization: Bearer %s\n' "$(cat "$tmp/$r")" > "$tmp/h$r"; done
 echo "(reader and writer tokens issued into a private temp folder; not printed)"
@@ -64,7 +66,9 @@ echo; echo "################ CW2-AT6: verified transfer and conflict decisions"
 step "upload on node-a"; put a f1.txt "$tmp/f1"; sleep 8
 for x in a b c; do echo "node-$x f1.txt $(sum $x f1.txt)"; done; echo "expected  $( (sha256sum "$tmp/f1" 2>/dev/null || shasum -a 256 "$tmp/f1") | cut -c1-64)"
 printf 'copy from node-b\n' > "$tmp/cb"; printf 'copy from node-c\n' > "$tmp/cc"
-step "concurrent writes of same.txt on node-b and node-c"; put b same.txt "$tmp/cb" & put c same.txt "$tmp/cc" & wait; sleep 12
+step "concurrent writes of same.txt on node-b and node-c"; put b same.txt "$tmp/cb" & pb=$!; put c same.txt "$tmp/cc" & pc=$!
+wait "$pb" "$pc"   # explicit PIDs: a bare wait would also wait for the tee above
+sleep 12
 for x in a b c; do syncv $x; done
 step "again after two anti-entropy rounds (stable)"; sleep 10; for x in a b c; do syncv $x; done
 
