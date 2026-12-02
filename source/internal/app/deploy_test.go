@@ -22,7 +22,7 @@ func port(addr string) string { _, p, _ := net.SplitHostPort(addr); return p }
 func deploymentArgs(id, httpAddr, grpcAddr, data string, seeds ...string) []string {
 	return []string{"-id=" + id, "-http=0.0.0.0:" + port(httpAddr), "-grpc=0.0.0.0:" + port(grpcAddr), "-data=" + data,
 		"-http-advertise=http://127.0.0.1:" + port(httpAddr), "-grpc-advertise=127.0.0.1:" + port(grpcAddr),
-		"-peer-seeds=" + strings.Join(seeds, ",")}
+		"-peer-seeds=" + strings.Join(seeds, ","), "-security-mode=insecure-lab"} // Week 9: cleartext deployment must be explicit
 }
 
 func peersOf(t *testing.T, base string) []model.Peer {
@@ -52,7 +52,7 @@ func healthID(t *testing.T, base string) string {
 func TestWeek08_EnvironmentConfigurationAndPrecedence(t *testing.T) {
 	env := map[string]string{"NODE_ID": "node-b", "HTTP_ADDR": "0.0.0.0:8080", "GRPC_ADDR": "0.0.0.0:9090",
 		"HTTP_ADVERTISE": "http://node-b:8080", "GRPC_ADVERTISE": "node-b:9090", "DATA_DIR": t.TempDir(),
-		"PEER_SEEDS": "node-c:9090, node-a:9090", "MAX_FILE_BYTES": "2048"}
+		"PEER_SEEDS": "node-c:9090, node-a:9090", "MAX_FILE_BYTES": "2048", "SECURITY_MODE": "insecure-lab"}
 	c, err := config.ParseEnv(nil, io.Discard, func(k string) string { return env[k] })
 	if err != nil {
 		t.Fatal(err)
@@ -74,7 +74,7 @@ func TestWeek08_EnvironmentConfigurationAndPrecedence(t *testing.T) {
 func TestWeek08_DeploymentRules(t *testing.T) {
 	d := t.TempDir()
 	base := map[string]string{"HTTP_ADDR": "0.0.0.0:8080", "GRPC_ADDR": "0.0.0.0:9090", "HTTP_ADVERTISE": "http://node-a:8080",
-		"GRPC_ADVERTISE": "node-a:9090", "DATA_DIR": d}
+		"GRPC_ADVERTISE": "node-a:9090", "DATA_DIR": d, "SECURITY_MODE": "insecure-lab"}
 	bad := map[string]map[string]string{
 		"no data directory":            {"DATA_DIR": ""},
 		"advertise 0.0.0.0":            {"HTTP_ADVERTISE": "http://0.0.0.0:8080"},
@@ -86,6 +86,7 @@ func TestWeek08_DeploymentRules(t *testing.T) {
 		"oversized limit":              {"MAX_FILE_BYTES": "999999999999"},
 		"non-numeric limit":            {"MAX_FILE_BYTES": "ten"},
 		"public listener without data": {"DATA_DIR": "", "GRPC_ADDR": ""},
+		"cleartext not requested":      {"SECURITY_MODE": ""}, // Week 9
 	}
 	for name, change := range bad {
 		env := map[string]string{}

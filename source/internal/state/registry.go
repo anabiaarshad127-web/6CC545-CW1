@@ -100,3 +100,18 @@ func (s *Registry) Get(id string) (model.Peer, error) {
 	}
 	return p, nil
 }
+
+// DiscoveredPeer (Week 9) registers a peer whose identity was verified over
+// mutual TLS. peerAddress is the host:port of its peer HTTPS listener and is
+// stored as HTTPAddress: in secure mode that is the only HTTP endpoint one
+// node calls on another. Both addresses pass the node's address rule.
+func (s *Registry) DiscoveredPeer(id, grpcAddress, peerAddress string) error {
+	p := model.Peer{ID: id, HTTPAddress: peerAddress, GRPCAddress: grpcAddress, Status: "online"}
+	if err := s.check(p); err != nil {
+		return err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.peers[id] = p
+	return nil
+}

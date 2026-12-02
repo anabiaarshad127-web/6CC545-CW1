@@ -1,7 +1,10 @@
 package httpapi
 
 import (
+	"context"
 	"errors"
+	pb "example.edu/6cc545/cw1/api/files/v1"
+	"example.edu/6cc545/cw1/internal/model"
 	"net/http"
 	"strings"
 	"time"
@@ -12,7 +15,18 @@ import (
 	"google.golang.org/grpc/status"
 )
 
+// RemoteFetch lists the catalogue of a registered peer.
+type RemoteFetch func(ctx context.Context, peer model.Peer) (*pb.ListFilesResponse, error)
+
+// RemoteFiles is the CW1 handler using the cleartext gRPC client.
 func RemoteFiles(reg *state.Registry, nodeID string, timeout time.Duration) http.HandlerFunc {
+	return RemoteFilesWith(reg, func(ctx context.Context, p model.Peer) (*pb.ListFilesResponse, error) {
+		return rpcfiles.Fetch(ctx, p.GRPCAddress, nodeID, timeout)
+	})
+}
+
+// RemoteFilesWith lets the node choose the transport (Week 9: mutual TLS).
+func RemoteFilesWith(reg *state.Registry, fetch RemoteFetch) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet {
 			w.Header().Set("Allow", "GET")
@@ -36,7 +50,7 @@ func RemoteFiles(reg *state.Registry, nodeID string, timeout time.Duration) http
 			return
 		}
 
-		response, err := rpcfiles.Fetch(r.Context(), peer.GRPCAddress, nodeID, timeout)
+		response, err := fetch(r.Context(), peer)
 		if err != nil {
 			switch status.Code(err) {
 			case codes.InvalidArgument:
@@ -45,6 +59,8 @@ func RemoteFiles(reg *state.Registry, nodeID string, timeout time.Duration) http
 				ErrorJSON(w, http.StatusServiceUnavailable, "remote_unavailable")
 			case codes.DeadlineExceeded:
 				ErrorJSON(w, http.StatusGatewayTimeout, "remote_timeout")
+			case codes.PermissionDenied, codes.Unauthenticated:
+				ErrorJSON(w, http.StatusBadGateway, "remote_peer_rejected")
 			case codes.Canceled:
 				ErrorJSON(w, http.StatusGatewayTimeout, "remote_cancelled")
 			default:

@@ -517,6 +517,67 @@ The Compose layout is in `docs/deployment.md`.
 
 ---
 
+## Week 9 — TLS, JWT Roles and Mutual TLS
+
+The secure profile is `SECURITY_MODE=required`. The threat model, assets and the HS256 limitation are in `docs/threat-model.md`.
+
+### Configuration
+
+| Variable | Flag | Meaning |
+|---|---|---|
+| `SECURITY_MODE` | `-security-mode` | `required` (TLS, JWT, mutual TLS) or `insecure-lab` (the Week 8 cleartext Compose profile). A non-loopback listener needs one of them; otherwise the node refuses to start. |
+| `TLS_CERT_FILE`, `TLS_KEY_FILE` | `-tls-cert`, `-tls-key` | Node certificate and key. The certificate's URI SAN must be `spiffe://cw2.local/<NODE_ID>`. |
+| `CA_FILE` | `-ca` | Trust bundle for servers and clients. |
+| `JWT_KEY_FILE` | `-jwt-key` | Shared HS256 key, at least 32 bytes. |
+| `JWT_ISSUER`, `JWT_AUDIENCE` | `-jwt-issuer`, `-jwt-audience` | Expected `iss` and `aud` (defaults `cw2-lab`, `cw2-api`). |
+| `PEER_HTTP_ADDR`, `PEER_HTTP_ADVERTISE` | `-peer-http`, `-peer-http-advertise` | Peer HTTPS listener (`0.0.0.0:9444`) and its URL (`https://node-a:9444`). |
+| `PEER_ALLOWLIST` | `-peer-allowlist` | Enrolled node IDs. Required with gRPC or the peer listener. A node ignores its own ID. |
+| `PEER_SEEDS` | `-peer-seeds` | In secure mode: peer URLs `https://node-b:9444`, not gRPC addresses. |
+
+In secure mode `HTTP_ADVERTISE` must be `https://`, every file must load, the certificate identity must equal `NODE_ID`, and the cleartext `-notify` path is refused. Any failure stops the node before a listener opens.
+
+### Listeners
+
+| Port (Compose) | Transport | Callers | Authorisation |
+|---|---|---|---|
+| 8443 client API | TLS 1.3, server certificate | users | `/healthz` public; `GET`/`HEAD` need `reader`; other methods need `writer`. |
+| 9443 gRPC | TLS 1.3, client certificate required | peers | enrolled identity + reader token with `sub` = identity; `requester_id` must equal identity. |
+| 9444 peer HTTPS | TLS 1.3, client certificate required | peers | enrolled identity; all routes except `hello` also need a reader token with `sub` = identity. |
+
+### Client API errors
+
+| Status | Body | When |
+|---|---|---|
+| 401 + `WWW-Authenticate: Bearer realm="cw2"` | `{"error":"missing_or_malformed_token"}` | no `Authorization`, two of them, another scheme, an empty or spaced token. |
+| 401 + `WWW-Authenticate: …error="invalid_token"` | `{"error":"invalid_token"}` | bad signature, algorithm other than HS256, wrong issuer or audience, expired, not yet valid, missing `exp`/`nbf`/`sub`, unknown role, over 8 KiB. |
+| 403 | `{"error":"insufficient_role"}` | a valid reader token on a write. |
+
+Plain HTTP to the HTTPS port is answered with `400 Client sent an HTTP request to an HTTPS server`.
+
+### Peer routes (port 9444)
+
+| Route | Purpose |
+|---|---|
+| `GET /v1/peer/hello` | Returns `{"node_id","grpc_advertise","peer_url"}`. Needs an enrolled certificate but no token: the caller does not yet know whom it reached and never sends a token blindly. The caller accepts the answer only if `node_id` equals the certificate identity. |
+| `POST /v1/peer/events` | One `events.Event` (JSON, at most 4 KiB). `origin` must equal the caller's identity (403 `origin_mismatch`). 202 `{"accepted":bool}`; duplicates are accepted but ignored. |
+| `GET`/`HEAD /v1/peer/files/{name}` | Verified file transfer for Week 10: content with `Content-Length` and `X-Content-SHA256`. |
+
+Other errors: 401 `client_certificate_required`, 403 `peer_not_enrolled`, 403 `token_subject_mismatch`. Peer routes are not on the client API (404 there).
+
+### Discovery and notification
+
+A secure seed is a peer URL. The node calls `hello` with its own certificate; the handshake succeeds only with an enrolled server identity. It registers the peer under the certificate identity, with the reported gRPC address (checked by the address rule) and the host:port it actually reached as the peer endpoint. `file.added` events are forwarded to every registered peer by `POST /v1/peer/events` with the Week 6 policy (2 s deadline, 3 attempts, then a counted drop).
+
+### Peer tokens
+
+Each node signs its own reader tokens with the shared key: `sub` = its node ID, lifetime 2 minutes, issued per call. They are sent only after the TLS handshake has proved the server's identity (`VerifyConnection` in the client). Tokens never appear in logs.
+
+### gRPC
+
+The server is `grpc.NewServer(grpc.Creds(credentials.NewTLS(...)), grpc.UnaryInterceptor(Guard.Unary))`. The interceptor returns `Unauthenticated` without a verified certificate or a valid token, and `PermissionDenied` for an identity that is not enrolled, is the node itself, or differs from the token subject. `ListFiles` then compares `requester_id` with the certificate identity. The client uses `credentials.NewTLS` with the host of the dialled address as the server name, checks that the server identity is the expected peer, and checks that the response `node_id` matches it. `insecure.NewCredentials` is used only by the CW1 loopback and `insecure-lab` paths.
+
+---
+
 ## Cross-cutting limitations
 
 The prototype demonstrates several communication approaches, but it has limitations that should be considered when interpreting its results.
@@ -526,8 +587,8 @@ The prototype demonstrates several communication approaches, but it has limitati
 - Without `-data`, the file catalogue stores metadata rather than file contents (Week 7 adds storage).
 - The message inbox is in memory and does not retain messages after a process restart.
 - UDP does not guarantee delivery or ordering.
-- Request IDs and node IDs support correlation but do not authenticate a peer.
-- The prototype does not provide TLS or authentication.
+- Outside secure mode, request IDs and node IDs support correlation but do not authenticate a peer.
+- TLS, JWT roles and mutual TLS apply only in `SECURITY_MODE=required`. The loopback CW1 mode and the `insecure-lab` Compose profile have no authentication.
 - Test results apply to the commands and cases actually run and do not prove that every possible network failure has been handled.
 
 These limitations define the scope of the coursework prototype and identify areas that could be improved in a more complete distributed application.

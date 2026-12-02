@@ -1,7 +1,9 @@
 # Week 8 closed-lab deployment of the real node (APP_PACKAGE=./cmd/node).
 # Set APP_PACKAGE=./cmd/deploycheck only to test Docker plumbing first.
 # Ports publish only to host loopback; peer traffic uses the private bridge.
-# Cleartext: this file is superseded by compose.secure.yaml from Week 9.
+# Cleartext: from Week 9 the node refuses a non-loopback listener unless
+# SECURITY_MODE is set, so this profile states insecure-lab explicitly.
+# Use compose.secure.yaml for the assessed secure deployment; never combine them.
 name: cw2-lab
 x-node: &node
   build:
@@ -27,6 +29,7 @@ services:
     <<: *node
     environment:
       NODE_ID: node-a
+      SECURITY_MODE: insecure-lab
       HTTP_ADDR: 0.0.0.0:8080
       GRPC_ADDR: 0.0.0.0:9090
       HTTP_ADVERTISE: http://node-a:8080
@@ -39,6 +42,7 @@ services:
     <<: *node
     environment:
       NODE_ID: node-b
+      SECURITY_MODE: insecure-lab
       HTTP_ADDR: 0.0.0.0:8080
       GRPC_ADDR: 0.0.0.0:9090
       HTTP_ADVERTISE: http://node-b:8080
@@ -51,6 +55,7 @@ services:
     <<: *node
     environment:
       NODE_ID: node-c
+      SECURITY_MODE: insecure-lab
       HTTP_ADDR: 0.0.0.0:8080
       GRPC_ADDR: 0.0.0.0:9090
       HTTP_ADVERTISE: http://node-c:8080

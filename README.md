@@ -329,6 +329,25 @@ docker compose down             # keeps the volumes; down -v deletes them
 
 Each node reports its own ID and registers its seed (`/v1/peers`). To check Docker plumbing first, run with `APP_PACKAGE=./cmd/deploycheck`; that probe is setup evidence only. `scripts/week08-compose-check.sh` runs the whole Week 8 check (probe, image tests, three nodes, a remote call, isolation, stop and restart, persistence) and writes `evidence/week08/compose-run.txt`. Configuration variables and rules are in `docs/api-and-protocols.md`; the layout is in `docs/deployment.md`.
 
+## Secure deployment with TLS, JWT and mutual TLS (Week 9)
+
+Use the standalone `compose.secure.yaml`; never merge it with `compose.yaml`. From the submission root:
+
+```bash
+docker compose down                                  # stop the cleartext stack first
+(cd source && go run ./cmd/devcert -out ../secrets)  # new private folder; never committed
+chmod 700 secrets
+docker compose -f compose.secure.yaml config --quiet
+docker compose -f compose.secure.yaml up --build -d
+curl --cacert secrets/ca.crt https://localhost:8441/healthz
+umask 077
+(cd source && go run ./cmd/devtoken -key ../secrets/jwt.key -role reader -sub student -ttl 5m) > /tmp/tok
+printf 'Authorization: Bearer %s\n' "$(cat /tmp/tok)" > /tmp/hdr   # header file: the token stays off the command line
+curl --cacert secrets/ca.crt -H @/tmp/hdr https://localhost:8441/v1/peers
+```
+
+Do not paste token output into evidence or chat. `cmd/request` can also send it from a file: `go run ./cmd/request -url https://localhost:8441/v1/files -ca ../secrets/ca.crt -token-file /tmp/tok`. Reader tokens can read; writer tokens can also upload. `scripts/week09-security-check.sh` runs the whole secure check and writes `evidence/week09/compose-secure-run.txt`. Roles, routes and errors are in `docs/api-and-protocols.md` (Week 9); the threat model is `docs/threat-model.md`.
+
 ## Regenerating Protocol Buffers files
 
 Regenerate the Go bindings only if the Protocol Buffers definitions have changed and the generated files need updating.
@@ -362,12 +381,12 @@ If a port remains occupied, check for a node process that has not stopped before
 ## Safety and limitations
 
 - The supplied node scripts bind services to loopback addresses for local testing. They are not configured for public deployment.
-- TLS and authentication are not implemented.
+- TLS, JWT and mutual TLS are enforced only with `SECURITY_MODE=required` (`compose.secure.yaml`). The loopback scripts and `compose.yaml` (`insecure-lab`) are unauthenticated and for the closed lab only.
 - Peer registration and file metadata catalogues are held in memory and are not persistent.
 - The message inbox is held in memory and is cleared when the node stops.
 - Remote file requests return metadata rather than actual file contents.
 - Remote metadata requests depend on the selected peer and its gRPC service being available.
-- The `requester_id` in a gRPC request does not prove the requester's identity.
+- Outside secure mode the gRPC `requester_id` does not prove the requester's identity; in secure mode it must equal the caller's certificate identity.
 - UDP delivery is not guaranteed.
 - This project is a coursework prototype and should not be treated as a production-ready file-sharing service.
 
@@ -376,9 +395,11 @@ If a port remains occupied, check for a node process that has not stopped before
 See the following files for more information:
 
 - `docs/api-and-protocols.md` — API and protocol documentation.
+- `docs/deployment.md` — Compose layouts (cleartext lab and secure).
+- `docs/threat-model.md` — Week 9 assets, trust boundaries, roles and residual risks.
 - `docs/test-results.txt` — Recorded test results.
 - `docs/architecture.png` — Architecture diagram.
-- `evidence/week01/` to `evidence/week05/` — Evidence records for the weekly checkpoints.
+- `evidence/week01/` to `evidence/week09/` — Evidence records for the weekly checkpoints.
 - `evidence/final-integration/` — Evidence for final integration.
 - `implementation-log.md` — Implementation history and AI-use disclosure.
 - `source/docs/week01-design-note.md` — Week 1 design note.

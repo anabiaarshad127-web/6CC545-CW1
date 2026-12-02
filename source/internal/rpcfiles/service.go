@@ -18,6 +18,10 @@ type Service struct {
 	pb.UnimplementedFileServiceServer
 	NodeID  string
 	Catalog Catalog
+	// BindIdentity (Week 9, secure mode): requester_id must equal the node
+	// identity in the caller's verified client certificate. The string in
+	// the request body is never trusted on its own.
+	BindIdentity bool
 }
 
 func (s *Service) ListFiles(ctx context.Context, r *pb.ListFilesRequest) (*pb.ListFilesResponse, error) {
@@ -29,6 +33,16 @@ func (s *Service) ListFiles(ctx context.Context, r *pb.ListFilesRequest) (*pb.Li
 	// A missing request or invalid requester ID is not accepted.
 	if r == nil || !config.ValidID(r.GetRequesterId()) {
 		return nil, status.Error(codes.InvalidArgument, "invalid requester_id")
+	}
+
+	if s != nil && s.BindIdentity {
+		id, err := PeerIdentity(ctx)
+		if err != nil {
+			return nil, status.Error(codes.Unauthenticated, "verified client certificate required")
+		}
+		if id != r.GetRequesterId() {
+			return nil, status.Error(codes.PermissionDenied, "requester_id does not match the certificate identity")
+		}
 	}
 
 	// The service must use the node's existing catalogue.

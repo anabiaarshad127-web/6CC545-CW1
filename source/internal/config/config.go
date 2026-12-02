@@ -38,6 +38,14 @@ type Config struct {
 	HTTPAdvertise string // URL, e.g. http://node-a:8080
 	GRPCAdvertise string // host:port, e.g. node-a:9090
 	PeerSeeds     []string
+
+	// Week 9: security. Files are read at startup; invalid or missing
+	// material stops the node before any listener opens.
+	SecurityMode                       string // "", "required" or "insecure-lab"
+	TLSCertFile, TLSKeyFile, CAFile    string
+	JWTKeyFile, JWTIssuer, JWTAudience string
+	PeerHTTP, PeerHTTPAdvertise        string   // mutual-TLS peer listener and its URL
+	PeerAllow                          []string // enrolled peer identities
 }
 
 // Parse is provided infrastructure; students implement Validate.
@@ -82,6 +90,17 @@ func ParseEnv(args []string, out io.Writer, getenv func(string) string) (Config,
 	f.Int64Var(&c.MaxFileBytes, "max-file-bytes", maxDefault, "Week 7: largest accepted file in bytes (env MAX_FILE_BYTES)")
 	f.StringVar(&c.HTTPAdvertise, "http-advertise", env("HTTP_ADVERTISE", ""), "Week 8: URL other nodes use for this node's API (env HTTP_ADVERTISE)")
 	f.StringVar(&c.GRPCAdvertise, "grpc-advertise", env("GRPC_ADVERTISE", ""), "Week 8: host:port other nodes use for gRPC (env GRPC_ADVERTISE)")
+	f.StringVar(&c.SecurityMode, "security-mode", env("SECURITY_MODE", ""), "Week 9: required or insecure-lab (env SECURITY_MODE)")
+	f.StringVar(&c.TLSCertFile, "tls-cert", env("TLS_CERT_FILE", ""), "Week 9: node certificate (env TLS_CERT_FILE)")
+	f.StringVar(&c.TLSKeyFile, "tls-key", env("TLS_KEY_FILE", ""), "Week 9: node private key (env TLS_KEY_FILE)")
+	f.StringVar(&c.CAFile, "ca", env("CA_FILE", ""), "Week 9: trusted CA bundle (env CA_FILE)")
+	f.StringVar(&c.JWTKeyFile, "jwt-key", env("JWT_KEY_FILE", ""), "Week 9: HS256 key file (env JWT_KEY_FILE)")
+	f.StringVar(&c.JWTIssuer, "jwt-issuer", env("JWT_ISSUER", "cw2-lab"), "Week 9: expected issuer (env JWT_ISSUER)")
+	f.StringVar(&c.JWTAudience, "jwt-audience", env("JWT_AUDIENCE", "cw2-api"), "Week 9: expected audience (env JWT_AUDIENCE)")
+	f.StringVar(&c.PeerHTTP, "peer-http", env("PEER_HTTP_ADDR", ""), "Week 9: mutual-TLS peer listener (env PEER_HTTP_ADDR)")
+	f.StringVar(&c.PeerHTTPAdvertise, "peer-http-advertise", env("PEER_HTTP_ADVERTISE", ""), "Week 9: peer listener URL (env PEER_HTTP_ADVERTISE)")
+	allow := env("PEER_ALLOWLIST", "")
+	f.StringVar(&allow, "peer-allowlist", allow, "Week 9: comma-separated enrolled peer IDs (env PEER_ALLOWLIST)")
 	seeds := env("PEER_SEEDS", "")
 	f.StringVar(&seeds, "peer-seeds", seeds, "Week 8: comma-separated bootstrap peer addresses (env PEER_SEEDS)")
 	if err := f.Parse(args); err != nil {
@@ -89,6 +108,11 @@ func ParseEnv(args []string, out io.Writer, getenv func(string) string) (Config,
 	}
 	if len(f.Args()) != 0 {
 		return c, fmt.Errorf("unexpected arguments: %v", f.Args())
+	}
+	for _, s := range strings.Split(allow, ",") {
+		if s = strings.TrimSpace(s); s != "" {
+			c.PeerAllow = append(c.PeerAllow, s)
+		}
 	}
 	for _, s := range strings.Split(seeds, ",") {
 		if s = strings.TrimSpace(s); s != "" {
@@ -230,20 +254,46 @@ func ValidAdvertisedURL(s, scheme string) bool {
 // Container reports whether the node listens beyond loopback (deployment
 // mode). The CW1 loopback rule still applies to every other node.
 func (c Config) Container() bool {
-	return (c.HTTP != "" && !ValidAddress(c.HTTP)) || (c.GRPC != "" && !ValidAddress(c.GRPC))
+	return (c.HTTP != "" && !ValidAddress(c.HTTP)) || (c.GRPC != "" && !ValidAddress(c.GRPC)) || (c.PeerHTTP != "" && !ValidAddress(c.PeerHTTP))
 }
 
 // AddressRule returns the rule for peer addresses stored in the registry:
 // loopback only, as in CW1, unless the node runs in deployment mode.
 func (c Config) AddressRule() func(string) bool {
-	if c.Container() {
+	if c.Container() || c.Secure() {
 		return ValidAdvertisedAddress
 	}
 	return ValidAddress
 }
 
+// Security modes (Week 9).
+const (
+	SecurityRequired    = "required"     // TLS, JWT and mutual TLS on every protected path
+	SecurityInsecureLab = "insecure-lab" // the Week 8 cleartext Compose profile, closed lab only
+)
+
+// Secure reports whether TLS and JWT are configured (Week 9).
+func (c Config) Secure() bool { return c.SecurityMode == SecurityRequired }
+
+// Peer listener (Week 9): the mutual-TLS HTTPS listener for peer operations.
+func (c Config) PeerListener() bool { return c.PeerHTTP != "" }
+
 func (c Config) validateDeployment() error {
+	switch c.SecurityMode {
+	case "", SecurityInsecureLab, SecurityRequired:
+	default:
+		return fmt.Errorf("SECURITY_MODE must be %q or %q", SecurityRequired, SecurityInsecureLab)
+	}
+	if c.Secure() {
+		return c.validateSecure()
+	}
+	if c.TLSCertFile != "" || c.TLSKeyFile != "" || c.CAFile != "" || c.JWTKeyFile != "" || c.PeerHTTP != "" || c.PeerHTTPAdvertise != "" || len(c.PeerAllow) > 0 {
+		return fmt.Errorf("TLS, JWT and peer listener settings require SECURITY_MODE=required")
+	}
 	if !c.Container() {
+		if c.SecurityMode == SecurityInsecureLab {
+			return fmt.Errorf("SECURITY_MODE=insecure-lab is only for the deployment profile")
+		}
 		if c.HTTPAdvertise != "" && !ValidAdvertisedURL(c.HTTPAdvertise, "http") {
 			return fmt.Errorf("invalid HTTP_ADVERTISE: %q", c.HTTPAdvertise)
 		}
@@ -254,33 +304,85 @@ func (c Config) validateDeployment() error {
 		}
 		return nil
 	}
-	// Deployment mode: listen addresses may be any interface, but the node
-	// must own a data directory and advertise real destinations.
-	if !ValidListenAddress(c.HTTP) || (c.GRPC != "" && !ValidListenAddress(c.GRPC)) {
-		return fmt.Errorf("invalid listen address")
+	// Week 9: a cleartext non-loopback deployment must be requested
+	// explicitly; otherwise the node refuses to start.
+	if c.SecurityMode != SecurityInsecureLab {
+		return fmt.Errorf("listening beyond loopback requires SECURITY_MODE=required (or insecure-lab for the closed Week 8 profile)")
 	}
-	if c.Data == "" {
-		return fmt.Errorf("listening beyond loopback requires DATA_DIR")
+	if err := c.validateListeners(); err != nil {
+		return err
 	}
 	if !ValidAdvertisedURL(c.HTTPAdvertise, "http") {
 		return fmt.Errorf("HTTP_ADVERTISE must be http://host:port with a real host (got %q)", c.HTTPAdvertise)
-	}
-	if c.GRPC != "" && !ValidAdvertisedAddress(c.GRPCAdvertise) {
-		return fmt.Errorf("GRPC_ADVERTISE must be host:port with a real host (got %q)", c.GRPCAdvertise)
-	}
-	if c.TCP != "" || c.UDP != "" {
-		// CW1 sockets stay in their closed loopback scope.
-		if (c.TCP != "" && !ValidAddress(c.TCP)) || (c.UDP != "" && !ValidAddress(c.UDP)) {
-			return fmt.Errorf("TCP and UDP stay loopback-only in deployment mode")
-		}
-	}
-	if len(c.PeerSeeds) > 8 {
-		return fmt.Errorf("at most 8 PEER_SEEDS")
 	}
 	for _, s := range c.PeerSeeds {
 		if !ValidAdvertisedAddress(s) {
 			return fmt.Errorf("invalid PEER_SEEDS entry: %q", s)
 		}
+	}
+	return nil
+}
+
+// validateListeners holds the rules common to both deployment profiles.
+func (c Config) validateListeners() error {
+	if !ValidListenAddress(c.HTTP) || (c.GRPC != "" && !ValidListenAddress(c.GRPC)) || (c.PeerHTTP != "" && !ValidListenAddress(c.PeerHTTP)) {
+		return fmt.Errorf("invalid listen address")
+	}
+	if c.Data == "" {
+		return fmt.Errorf("this configuration requires DATA_DIR")
+	}
+	if c.GRPC != "" && !ValidAdvertisedAddress(c.GRPCAdvertise) {
+		return fmt.Errorf("GRPC_ADVERTISE must be host:port with a real host (got %q)", c.GRPCAdvertise)
+	}
+	// CW1 sockets stay in their closed loopback scope.
+	if (c.TCP != "" && !ValidAddress(c.TCP)) || (c.UDP != "" && !ValidAddress(c.UDP)) {
+		return fmt.Errorf("TCP and UDP stay loopback-only in deployment mode")
+	}
+	if len(c.PeerSeeds) > 8 {
+		return fmt.Errorf("at most 8 PEER_SEEDS")
+	}
+	return nil
+}
+
+// validateSecure: every file is required (missing material stops startup),
+// every advertised address is https or a host:port reached over mutual TLS,
+// and the CW1 cleartext notification path is disabled.
+func (c Config) validateSecure() error {
+	for name, v := range map[string]string{"TLS_CERT_FILE": c.TLSCertFile, "TLS_KEY_FILE": c.TLSKeyFile, "CA_FILE": c.CAFile, "JWT_KEY_FILE": c.JWTKeyFile, "JWT_ISSUER": c.JWTIssuer, "JWT_AUDIENCE": c.JWTAudience} {
+		if v == "" {
+			return fmt.Errorf("SECURITY_MODE=required needs %s", name)
+		}
+	}
+	if err := c.validateListeners(); err != nil {
+		return err
+	}
+	if !ValidAdvertisedURL(c.HTTPAdvertise, "https") {
+		return fmt.Errorf("HTTP_ADVERTISE must be https://host:port (got %q)", c.HTTPAdvertise)
+	}
+	if c.PeerHTTP != "" && !ValidAdvertisedURL(c.PeerHTTPAdvertise, "https") {
+		return fmt.Errorf("PEER_HTTP_ADVERTISE must be https://host:port (got %q)", c.PeerHTTPAdvertise)
+	}
+	if len(c.PeerSeeds) > 0 && c.PeerHTTP == "" {
+		return fmt.Errorf("PEER_SEEDS in secure mode need the peer listener (PEER_HTTP_ADDR)")
+	}
+	for _, s := range c.PeerSeeds {
+		if !ValidAdvertisedURL(s, "https") {
+			return fmt.Errorf("secure PEER_SEEDS entries are peer URLs https://host:port (got %q)", s)
+		}
+	}
+	if (c.PeerHTTP != "" || c.GRPC != "") && len(c.PeerAllow) == 0 {
+		return fmt.Errorf("PEER_ALLOWLIST is required for the peer listener and gRPC")
+	}
+	if len(c.PeerAllow) > 128 {
+		return fmt.Errorf("PEER_ALLOWLIST is limited to 128 identities")
+	}
+	for _, id := range c.PeerAllow {
+		if !ValidID(id) {
+			return fmt.Errorf("invalid PEER_ALLOWLIST entry %q", id)
+		}
+	}
+	if len(c.Notify) > 0 {
+		return fmt.Errorf("-notify uses cleartext TCP and is disabled in secure mode; peers are notified over mutual TLS")
 	}
 	return nil
 }

@@ -1,0 +1,153 @@
+# Commit under test: 0001567797b148d94d4a822cc7dd615d807e8f7e (working tree of the checkpoint)
+$ go version
+go version go1.24.7 linux/amd64
+$ go env GOOS GOARCH CGO_ENABLED CC
+linux amd64 1 gcc 
+$ cc --version | head -1
+cc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+# Binaries built from this tree with: go build -o <dir>/<name> ./cmd/{node,devcert,devtoken,probe,request}
+# Run from a scratch folder outside the repository; secrets/ there is created by devcert and deleted afterwards.
+
+## Task 9.2: lab credentials (cmd/devcert), outside the repository
+$ devcert -out secrets
+Created closed-lab certificates for node-a, node-b, node-c and JWT key. Keep the parent directory private; never commit it.
+$ ls -l secrets secrets/node-a   # sizes and modes only; key contents are never shown
+drwx------ 5 root root 4096 Dec  2 22:06 secrets
+-rw-r--r-- 1 root root  583 Dec  2 22:06 ca.crt
+-rw------- 1 root root  227 Dec  2 22:06 ca.key
+-rw-r--r-- 1 root root   32 Dec  2 22:06 jwt.key
+drwxr-xr-x 2 root root 4096 Dec  2 22:06 node-a
+drwxr-xr-x 2 root root 4096 Dec  2 22:06 node-b
+drwxr-xr-x 2 root root 4096 Dec  2 22:06 node-c
+-rw-r--r-- 1 root root 623 Dec  2 22:06 server.crt
+-rw-r--r-- 1 root root 227 Dec  2 22:06 server.key
+$ openssl x509 -in secrets/node-a/server.crt -noout -subject -issuer -dates -ext subjectAltName,extendedKeyUsage
+subject=CN = node-a
+issuer=CN = CW2 local teaching CA
+notBefore=Dec  2 17:05:50 2026 GMT
+notAfter=Dec  4 17:06:50 2026 GMT
+X509v3 Extended Key Usage: 
+    TLS Web Server Authentication, TLS Web Client Authentication
+X509v3 Subject Alternative Name: 
+    DNS:node-a, DNS:localhost, IP Address:127.0.0.1, URI:spiffe://cw2.local/node-a
+$ openssl x509 -in secrets/ca.crt -noout -subject -dates -ext basicConstraints
+subject=CN = CW2 local teaching CA
+notBefore=Dec  2 17:05:50 2026 GMT
+notAfter=Dec  9 17:06:50 2026 GMT
+X509v3 Basic Constraints: critical
+    CA:TRUE
+$ devtoken -key secrets/jwt.key -role reader -sub student -ttl 10m > tok.reader   # (and -role writer > tok.writer)
+# tokens are written to 0600 files and sent with curl -H @hdr.<role>; they are not printed. Lengths: reader 237 B, writer 237 B
+
+## Task 9.8: startup refuses incomplete security configuration
+$ NODE_ID=node-a HTTP_ADDR=0.0.0.0:8441 ... (no SECURITY_MODE) node
+exit 2
+2026/12/02 22:06:50 configuration: TLS, JWT and peer listener settings require SECURITY_MODE=required
+$ ... SECURITY_MODE=required TLS_CERT_FILE=secrets/node-b/server.crt TLS_KEY_FILE=secrets/node-b/server.key NODE_ID=node-a node
+exit 1
+2026/12/02 22:06:50 node stopped: security configuration: node certificate identity "node-b" does not match NODE_ID "node-a"
+$ ... SECURITY_MODE=required JWT_KEY_FILE=(missing) node
+exit 1
+2026/12/02 22:06:50 node stopped: security configuration: open JWT key file: open secrets/absent.key: no such file or directory
+$ ... SECURITY_MODE=required HTTP_ADVERTISE=http://127.0.0.1:8441 node
+exit 2
+2026/12/02 22:06:50 configuration: HTTP_ADVERTISE must be https://host:port (got "http://127.0.0.1:8441")
+
+## Three secure nodes (ring of seeds over the peer HTTPS listener)
+$ NODE_ID=node-a HTTP_ADDR=0.0.0.0:8441 GRPC_ADDR=0.0.0.0:9441 PEER_HTTP_ADDR=0.0.0.0:9541 HTTP_ADVERTISE=https://127.0.0.1:8441 GRPC_ADVERTISE=127.0.0.1:9441 PEER_HTTP_ADVERTISE=https://127.0.0.1:9541 PEER_SEEDS=https://127.0.0.1:9542 DATA_DIR=data-a TLS_CERT_FILE=secrets/node-a/server.crt TLS_KEY_FILE=secrets/node-a/server.key CA_FILE=secrets/ca.crt JWT_KEY_FILE=secrets/jwt.key JWT_ISSUER=cw2-lab JWT_AUDIENCE=cw2-api SECURITY_MODE=required PEER_ALLOWLIST=node-a,node-b,node-c node
+$ NODE_ID=node-b HTTP_ADDR=0.0.0.0:8442 GRPC_ADDR=0.0.0.0:9442 PEER_HTTP_ADDR=0.0.0.0:9542 HTTP_ADVERTISE=https://127.0.0.1:8442 GRPC_ADVERTISE=127.0.0.1:9442 PEER_HTTP_ADVERTISE=https://127.0.0.1:9542 PEER_SEEDS=https://127.0.0.1:9543 DATA_DIR=data-b TLS_CERT_FILE=secrets/node-b/server.crt TLS_KEY_FILE=secrets/node-b/server.key CA_FILE=secrets/ca.crt JWT_KEY_FILE=secrets/jwt.key JWT_ISSUER=cw2-lab JWT_AUDIENCE=cw2-api SECURITY_MODE=required PEER_ALLOWLIST=node-a,node-b,node-c node
+$ NODE_ID=node-c HTTP_ADDR=0.0.0.0:8443 GRPC_ADDR=0.0.0.0:9443 PEER_HTTP_ADDR=0.0.0.0:9543 HTTP_ADVERTISE=https://127.0.0.1:8443 GRPC_ADVERTISE=127.0.0.1:9443 PEER_HTTP_ADVERTISE=https://127.0.0.1:9543 PEER_SEEDS=https://127.0.0.1:9541 DATA_DIR=data-c TLS_CERT_FILE=secrets/node-c/server.crt TLS_KEY_FILE=secrets/node-c/server.key CA_FILE=secrets/ca.crt JWT_KEY_FILE=secrets/jwt.key JWT_ISSUER=cw2-lab JWT_AUDIENCE=cw2-api SECURITY_MODE=required PEER_ALLOWLIST=node-a,node-b,node-c node
+node=node-a https=0.0.0.0:8441 advertise=https://127.0.0.1:8441 ready (TLS 1.3; JWT issuer=cw2-lab audience=cw2-api; mutual TLS on gRPC 0.0.0.0:9441 and peer 0.0.0.0:9541; 3 enrolled peers)
+node=node-b https=0.0.0.0:8442 advertise=https://127.0.0.1:8442 ready (TLS 1.3; JWT issuer=cw2-lab audience=cw2-api; mutual TLS on gRPC 0.0.0.0:9442 and peer 0.0.0.0:9542; 3 enrolled peers)
+node=node-c https=0.0.0.0:8443 advertise=https://127.0.0.1:8443 ready (TLS 1.3; JWT issuer=cw2-lab audience=cw2-api; mutual TLS on gRPC 0.0.0.0:9443 and peer 0.0.0.0:9543; 3 enrolled peers)
+{"level":"INFO","msg":"seed registered over mutual TLS","node":"node-a","seed":"https://127.0.0.1:9542","peer":"node-b","attempt":2}
+{"level":"INFO","msg":"seed registered over mutual TLS","node":"node-b","seed":"https://127.0.0.1:9543","peer":"node-c","attempt":1}
+{"level":"INFO","msg":"seed registered over mutual TLS","node":"node-c","seed":"https://127.0.0.1:9541","peer":"node-a","attempt":2}
+
+## Public health check only (supplied cmd/probe with the lab CA, as the Compose healthcheck)
+$ probe -url https://localhost:8441/healthz -ca secrets/ca.crt
+probe exit 0
+$ probe -url https://localhost:8442/healthz -ca secrets/ca.crt
+probe exit 0
+$ probe -url https://localhost:8443/healthz -ca secrets/ca.crt
+probe exit 0
+$ curl -s --cacert secrets/ca.crt https://localhost:8441/healthz
+{"node_id":"node-a","status":"ok"}
+
+## Task 9.3: no cleartext and no unverified TLS
+$ curl -s -i http://127.0.0.1:8441/healthz
+HTTP/1.0 400 Bad Request
+
+Client sent an HTTP request to an HTTPS server.
+
+$ curl -s https://localhost:8441/healthz   # system trust store, not the lab CA
+curl exit 60
+
+## Task 9.5: REST roles (401 = no or invalid credentials, 403 = valid token without the role)
+$ curl -s -i --cacert secrets/ca.crt https://localhost:8441/v1/files
+HTTP/2 401 
+{"error":"missing_or_malformed_token"}
+$ curl -s -i --cacert secrets/ca.crt -H "Authorization: Bearer not.a.jwt" https://localhost:8441/v1/files
+HTTP/2 401 
+{"error":"invalid_token"}
+$ curl -s -i --cacert secrets/ca.crt -H @hdr.reader -X PUT -H "X-Content-SHA256: eea3cd6c7c384a4f4992c79df9c34d2b5984f40838ac6b25a190625151d1cf3a" --data-binary @w9.txt https://localhost:8441/v1/files/w9.txt
+HTTP/2 403 
+{"error":"insufficient_role"}
+$ ls -A data-a/files   # the rejected write changed nothing
+(empty)
+$ curl -s --cacert secrets/ca.crt -H @hdr.writer -X PUT -H "X-Content-SHA256: eea3cd6c7c384a4f4992c79df9c34d2b5984f40838ac6b25a190625151d1cf3a" --data-binary @w9.txt https://localhost:8441/v1/files/w9.txt
+{"event":{"delivered":3,"dropped":0},"file":{"name":"w9.txt","size":22,"sha256":"eea3cd6c7c384a4f4992c79df9c34d2b5984f40838ac6b25a190625151d1cf3a"}}
+
+HTTP 201
+$ curl -s --cacert secrets/ca.crt -H @hdr.reader https://localhost:8441/v1/files/w9.txt
+synthetic week 9 file
+HTTP 200
+
+## Task 9.6: peers discovered by certificate identity; gRPC over mutual TLS
+$ curl -s --cacert secrets/ca.crt -H @hdr.reader https://localhost:8441/v1/peers
+[{"id":"node-b","http_address":"127.0.0.1:9542","grpc_address":"127.0.0.1:9442","status":"online"}]
+$ curl -s --cacert secrets/ca.crt -H @hdr.reader https://localhost:8442/v1/peers
+[{"id":"node-c","http_address":"127.0.0.1:9543","grpc_address":"127.0.0.1:9443","status":"online"}]
+$ curl -s --cacert secrets/ca.crt -H @hdr.reader https://localhost:8443/v1/peers
+[{"id":"node-a","http_address":"127.0.0.1:9541","grpc_address":"127.0.0.1:9441","status":"online"}]
+$ curl -s --cacert secrets/ca.crt -H @hdr.reader "https://localhost:8443/v1/remote-files?peer_id=node-a"   # node-c -> node-a gRPC, mTLS + bound token
+{"files":[{"modified_unix":1796231212,"name":"w9.txt","sha256":"eea3cd6c7c384a4f4992c79df9c34d2b5984f40838ac6b25a190625151d1cf3a","size":22}],"node_id":"node-a"}
+
+# node-a forwarded its file.added to node-b (the peer it registered from its seed) over the mutual-TLS peer listener
+$ curl -s --cacert secrets/ca.crt -H @hdr.reader "https://localhost:8441/v1/events?kind=file.added"   # node-a: forward_sent
+{"events":[{"ID":"node-a-dnaetmiai94f-2","Kind":"file.added","Origin":"node-a","Name":"w9.txt"}],"stats":{"consumed_by_counter":{"file.added":1,"peer.discovered":1},"forward_dropped":0,"forward_retried":0,"forward_sent":1,"publish_failed":0,"queue_delivered":5,"queue_dropped":0,"subscribers":7}}
+
+$ curl -s --cacert secrets/ca.crt -H @hdr.reader "https://localhost:8442/v1/events?kind=peer.file.added"   # node-b
+{"events":[{"ID":"node-a-dnaetmiai94f-2","Kind":"peer.file.added","Origin":"node-a","Name":"w9.txt"}],"stats":{"consumed_by_counter":{"peer.discovered":1,"peer.file.added":1},"forward_dropped":0,"forward_retried":0,"forward_sent":0,"publish_failed":0,"queue_delivered":4,"queue_dropped":0,"subscribers":7}}
+
+
+## Task 9.7: the real peer endpoint rejects callers without the right certificate
+$ curl -s --cacert secrets/ca.crt https://localhost:9541/v1/peer/files/w9.txt   # no client certificate
+curl exit 56
+$ curl -s --cacert secrets/ca.crt --cert rogue/node-b/server.crt --key rogue/node-b/server.key https://localhost:9541/v1/peer/hello   # node-b cert from another CA
+curl exit 56
+$ curl -s -i --cacert secrets/ca.crt --cert secrets/node-b/server.crt --key secrets/node-b/server.key https://localhost:9541/v1/peer/files/w9.txt   # enrolled cert, no token
+HTTP/2 401 
+www-authenticate: Bearer realm="cw2"
+{"error":"missing_or_malformed_token"}
+$ ... same, with the student reader token (subject "student" is not the certificate identity node-b)
+HTTP/2 403 
+{"error":"token_subject_mismatch"}
+$ ... same, with a reader token whose subject is node-b (devtoken -sub node-b > tok.nodeb)
+HTTP/2 200 
+x-content-sha256: eea3cd6c7c384a4f4992c79df9c34d2b5984f40838ac6b25a190625151d1cf3a
+synthetic week 9 file
+$ curl -s --cacert secrets/ca.crt -H @hdr.reader https://localhost:8441/v1/peer/hello   # peer routes do not exist on the client API
+{"error":"not_found"}
+
+
+## Logs never contain credentials
+$ grep -c -E "eyJ|Bearer|PRIVATE KEY" node-*.log
+node-a.log:0
+node-b.log:0
+node-c.log:0
+
+## SIGTERM: graceful stop
+node=node-a stopped cleanly
+node=node-b stopped cleanly
+node=node-c stopped cleanly

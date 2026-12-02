@@ -38,22 +38,34 @@ func Run(ctx context.Context, c config.Config) error {
 		}
 		health(w, r)
 	})
-	stop, err := Wire(ctx, c, mux)
+	w, err := wire(ctx, c, mux)
 	if err != nil {
 		return err
 	}
-	defer stop()
+	defer w.stop()
 	ln, err := net.Listen("tcp", c.HTTP)
 	if err != nil {
 		return fmt.Errorf("listen HTTP %s: %w", c.HTTP, err)
 	}
 	defer ln.Close()
-	srv := &http.Server{Handler: mux, ReadHeaderTimeout: c.Timeout, ReadTimeout: 2 * c.Timeout, WriteTimeout: 2 * c.Timeout, IdleTimeout: 30 * time.Second}
+	srv := &http.Server{Handler: mux, ReadHeaderTimeout: c.Timeout, ReadTimeout: 2 * c.Timeout, WriteTimeout: 2 * c.Timeout, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 16 << 10}
 	done := make(chan error, 1)
-	go func() { done <- srv.Serve(ln) }()
+	if w.kit != nil {
+		// Week 9: HTTPS only, with every route except /healthz behind JWT
+		// roles. ServeTLS is the only serve call in this mode; there is no
+		// path to the plaintext srv.Serve below.
+		srv.Handler = w.kit.protectAPI(mux)
+		srv.TLSConfig = w.kit.apiTLS
+		go func() { done <- srv.ServeTLS(ln, "", "") }()
+	} else {
+		go func() { done <- srv.Serve(ln) }()
+	}
 	ready.Store(true)
-	if c.Container() {
-		log.Printf("node=%s http=%s advertise=%s ready (deployment mode, closed lab, no TLS until Week 9)", c.ID, ln.Addr(), c.HTTPAdvertise)
+	if w.kit != nil {
+		log.Printf("node=%s https=%s advertise=%s ready (TLS 1.3; JWT issuer=%s audience=%s; mutual TLS on gRPC %s and peer %s; %d enrolled peers)",
+			c.ID, ln.Addr(), c.HTTPAdvertise, c.JWTIssuer, c.JWTAudience, c.GRPC, c.PeerHTTP, len(w.kit.allow))
+	} else if c.Container() {
+		log.Printf("node=%s http=%s advertise=%s ready (SECURITY_MODE=insecure-lab: closed-lab cleartext profile, no authentication)", c.ID, ln.Addr(), c.HTTPAdvertise)
 	} else {
 		log.Printf("node=%s http=%s ready (loopback teaching service; no authentication)", c.ID, ln.Addr())
 	}

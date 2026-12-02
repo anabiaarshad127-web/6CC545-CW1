@@ -1,0 +1,98 @@
+# Commit under test: 0001567797b148d94d4a822cc7dd615d807e8f7e (working tree of the checkpoint)
+$ go version
+go version go1.24.7 linux/amd64
+$ go env GOOS GOARCH CGO_ENABLED CC
+linux amd64 1 gcc 
+$ cc --version | head -1
+cc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+
+$ sh scripts/check-cw2.sh smoke
+go version go1.24.7 linux/amd64
+linux
+amd64
+1
+gcc
+/home/claude/da3/source/go.mod
+ok  	example.edu/6cc545/cw1/internal/events	0.636s
+ok  	example.edu/6cc545/cw1/internal/storage	0.330s
+ok  	example.edu/6cc545/cw1/internal/security	0.004s
+
+$ go test -tags acceptance ./internal/security ./cmd/devcert -count=1 -timeout 30s -v
+--- PASS: TestValidRoles (0.00s)
+--- PASS: TestJWTRejections (0.00s)
+--- PASS: TestMiddleware (0.00s)
+--- PASS: TestRequiredNBFAndConfiguration (0.00s)
+--- PASS: TestVerifiedClaimsReachHandler (0.00s)
+--- PASS: TestScaffoldFailsClosed (0.00s)
+--- PASS: TestMutualTLSIdentityAndNegativePaths (0.01s)
+PASS
+ok  	example.edu/6cc545/cw1/internal/security	0.013s
+--- PASS: TestGenerateAndRefuseOverwrite (0.00s)
+PASS
+ok  	example.edu/6cc545/cw1/cmd/devcert	0.007s
+
+$ go test -race -tags acceptance ./internal/events ./internal/storage ./internal/security -count=1 -timeout 60s
+ok  	example.edu/6cc545/cw1/internal/events	1.812s
+ok  	example.edu/6cc545/cw1/internal/storage	1.532s
+ok  	example.edu/6cc545/cw1/internal/security	1.049s
+
+$ go test -race ./internal/app ./internal/rpcfiles ./internal/config -run "Week09|Week08|Week01" -count=1 -v
+--- PASS: TestWeek01_OccupiedPort (0.00s)
+--- PASS: TestWeek01_CancelledLifecycle (0.00s)
+--- PASS: TestWeek08_EnvironmentConfigurationAndPrecedence (0.00s)
+--- PASS: TestWeek08_DeploymentRules (0.00s)
+--- PASS: TestWeek08_ThreeNodesSeedsAndLateStart (1.04s)
+--- PASS: TestWeek08_PersistenceAndIsolation (0.05s)
+--- PASS: TestWeek09_ClientAPIRequiresTLSAndRoles (0.11s)
+--- PASS: TestWeek09_PeersUseMutualTLSAndBoundIdentity (0.12s)
+--- PASS: TestWeek09_GRPCRejectsUnauthenticatedCallers (0.10s)
+--- PASS: TestWeek09_StartupFailsOnIncompleteSecurity (0.01s)
+    --- PASS: TestWeek09_StartupFailsOnIncompleteSecurity/short_JWT_key (0.00s)
+    --- PASS: TestWeek09_StartupFailsOnIncompleteSecurity/missing_CA (0.00s)
+    --- PASS: TestWeek09_StartupFailsOnIncompleteSecurity/key/cert_mismatch (0.00s)
+    --- PASS: TestWeek09_StartupFailsOnIncompleteSecurity/certificate_for_another_node (0.00s)
+    --- PASS: TestWeek09_StartupFailsOnIncompleteSecurity/missing_JWT_key (0.00s)
+ok  	example.edu/6cc545/cw1/internal/app	2.449s
+ok  	example.edu/6cc545/cw1/internal/rpcfiles	1.017s [no tests to run]
+--- PASS: TestWeek01_Config (0.00s)
+--- PASS: TestWeek01_UnknownFlag (0.00s)
+--- PASS: TestWeek01_InvalidOptionalAddress (0.00s)
+ok  	example.edu/6cc545/cw1/internal/config	1.016s
+
+$ go test ./... -count=1
+ok  	example.edu/6cc545/cw1/cmd/devcert	0.008s
+ok  	example.edu/6cc545/cw1/examples/firstfunction	0.004s
+ok  	example.edu/6cc545/cw1/internal/app	1.999s
+ok  	example.edu/6cc545/cw1/internal/config	0.004s
+ok  	example.edu/6cc545/cw1/internal/events	0.457s
+ok  	example.edu/6cc545/cw1/internal/httpapi	0.005s
+ok  	example.edu/6cc545/cw1/internal/ipc	1.929s
+ok  	example.edu/6cc545/cw1/internal/model	0.003s
+ok  	example.edu/6cc545/cw1/internal/rpcfiles	0.007s
+ok  	example.edu/6cc545/cw1/internal/security	0.003s
+ok  	example.edu/6cc545/cw1/internal/state	0.005s
+ok  	example.edu/6cc545/cw1/internal/storage	0.256s
+
+$ go test -race -tags acceptance ./... -count=1
+ok  	example.edu/6cc545/cw1/cmd/devcert	1.024s
+ok  	example.edu/6cc545/cw1/examples/firstfunction	1.013s
+ok  	example.edu/6cc545/cw1/internal/app	4.282s
+ok  	example.edu/6cc545/cw1/internal/config	1.013s
+ok  	example.edu/6cc545/cw1/internal/events	1.528s
+ok  	example.edu/6cc545/cw1/internal/httpapi	1.017s
+ok  	example.edu/6cc545/cw1/internal/ipc	2.958s
+ok  	example.edu/6cc545/cw1/internal/model	1.014s
+ok  	example.edu/6cc545/cw1/internal/rpcfiles	1.022s
+ok  	example.edu/6cc545/cw1/internal/security	1.058s
+ok  	example.edu/6cc545/cw1/internal/state	1.027s
+ok  	example.edu/6cc545/cw1/internal/storage	1.340s
+
+$ go vet ./...
+(no findings)
+$ gofmt -l .
+(no files listed)
+
+$ grep -rn "InsecureSkipVerify" --include=*.go . | grep -v _test.go
+internal/security/tls.go:58:// certificate for mutual TLS. InsecureSkipVerify stays false.
+internal/rpcfiles/secure.go:28:	Base  *tls.Config              // from security.ClientTLS; never InsecureSkipVerify
+internal/rpcfiles/secure.go:38:	if s.Base.InsecureSkipVerify {

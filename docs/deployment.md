@@ -54,3 +54,22 @@ The health check runs `/app/probe -url http://127.0.0.1:8080/healthz`. It proves
 ### Week 8 risk
 
 This profile is cleartext and unauthenticated, limited to the private bridge and host loopback. Week 9 adds the separate `compose.secure.yaml`; the two files must not be combined.
+
+## Week 9 — Secure profile (`compose.secure.yaml`)
+
+```
+ host 127.0.0.1                       Compose bridge "peers" (private)
+ ---------------------                -----------------------------------------------------
+ :8441 --TLS--> node-a :8443 API      node-a :9443 gRPC  <--mTLS-->  node-b :9443 gRPC
+ :8442 --TLS--> node-b :8443 API      node-a :9444 peer  <--mTLS-->  node-b :9444 peer
+ :8443 --TLS--> node-c :8443 API      (node-c the same; 9443/9444 never published)
+
+ secrets/ (host, 0700)  ->  /run/secrets/{ca.crt, jwt.key, server.crt, server.key} per service
+ secrets/ca.key stays on the host and is never mounted
+```
+
+- Standalone file: start it with `docker compose -f compose.secure.yaml up --build -d` after `docker compose down`. It uses project name `cw2-secure`, its own volumes and the ports 8441 to 8443 on 127.0.0.1.
+- Each service gets only its own certificate and key, the CA certificate and the JWT key, as read-only Docker secrets. Local-file secrets are not encrypted; the private host folder is the protection.
+- `SECURITY_MODE: required` and `PEER_ALLOWLIST: node-a,node-b,node-c` are set for every node. Seeds are the peer URLs (`https://node-b:9444`), in a ring.
+- The health check runs `/app/probe -url https://localhost:8443/healthz -ca /run/secrets/ca.crt`. The node certificates carry `localhost` as a DNS SAN for this reason.
+- Rotation: create a new `devcert` folder (it refuses to overwrite), point the secrets at it, `down` and `up`. Certificates expire after 48 hours.
