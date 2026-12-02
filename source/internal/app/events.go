@@ -77,23 +77,29 @@ func newEventHub(nodeID string, capacity int, log *slog.Logger) (*eventHub, erro
 // publish creates a local event and records the delivery outcome. A failed
 // or partial delivery never undoes the operation that produced the event.
 func (h *eventHub) publish(kind, name string) events.Event {
-	e := events.Event{ID: fmt.Sprintf("%s-%s-%d", h.nodeID, h.idBase, h.seq.Add(1)), Kind: kind, Origin: h.nodeID, Name: name}
-	h.offer(e)
+	e, _ := h.publishWith(kind, name)
 	return e
 }
 
-func (h *eventHub) offer(e events.Event) {
+// publishWith also returns the delivery counts, so a caller can report them.
+func (h *eventHub) publishWith(kind, name string) (events.Event, events.Delivery) {
+	e := events.Event{ID: fmt.Sprintf("%s-%s-%d", h.nodeID, h.idBase, h.seq.Add(1)), Kind: kind, Origin: h.nodeID, Name: name}
+	return e, h.offer(e)
+}
+
+func (h *eventHub) offer(e events.Event) events.Delivery {
 	d, err := h.bus.Publish(e)
 	if err != nil {
 		h.failed.Add(1)
 		h.log.Warn("event not published", "id", e.ID, "kind", e.Kind, "error", err.Error())
-		return
+		return d
 	}
 	h.delivered.Add(uint64(d.Delivered))
 	h.dropped.Add(uint64(d.Dropped))
 	if d.Dropped > 0 {
 		h.log.Warn("event dropped for slow subscriber", "id", e.ID, "kind", e.Kind, "delivered", d.Delivered, "dropped", d.Dropped)
 	}
+	return d
 }
 
 // inbound handles a notification from a peer: validate, ignore our own

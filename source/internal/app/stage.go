@@ -73,7 +73,25 @@ func Wire(ctx context.Context, c config.Config, mux *http.ServeMux) (func(), err
 		return nil, err
 	}
 	mux.HandleFunc("/v1/events", hub.handler())
-	mux.HandleFunc("/v1/files", filesWithRegistration(catalog, hub))
+
+	// Week 7: with -data the store is the single owner of file content and
+	// the catalogue is rebuilt from it. Without -data the CW1 metadata-only
+	// catalogue and the Week 6 registration route remain.
+	if c.Storage() {
+		files, err := newFileService(c.Data, c.MaxFileBytes, catalog, hub)
+		if err != nil {
+			hub.close()
+			return nil, err
+		}
+		if err := files.refreshCatalog(); err != nil {
+			hub.close()
+			return nil, err
+		}
+		mux.HandleFunc("/v1/files", listOnly(catalog))
+		mux.HandleFunc("/v1/files/{name}", files.handle)
+	} else {
+		mux.HandleFunc("/v1/files", filesWithRegistration(catalog, hub))
+	}
 
 	serviceCtx, cancel := context.WithCancel(ctx)
 	var wg sync.WaitGroup

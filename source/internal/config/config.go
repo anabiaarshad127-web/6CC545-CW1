@@ -23,6 +23,11 @@ type Config struct {
 	// Week 6: local event bus and peer notification.
 	EventBuffer int      // capacity of each subscriber queue; 0 means 64
 	Notify      []string // CW1 TCP addresses that receive file.added notifications
+
+	// Week 7: verified file storage. Data is the node's own data directory;
+	// file content lives in Data/files. Empty keeps the CW1 metadata-only mode.
+	Data         string
+	MaxFileBytes int64
 }
 
 // Parse is provided infrastructure; students implement Validate.
@@ -42,6 +47,8 @@ func Parse(args []string, out io.Writer) (Config, error) {
 		c.Notify = append(c.Notify, v)
 		return nil
 	})
+	f.StringVar(&c.Data, "data", "", "Week 7: node data directory (enables file storage)")
+	f.Int64Var(&c.MaxFileBytes, "max-file-bytes", DefaultMaxFileBytes, "Week 7: largest accepted file in bytes")
 	if err := f.Parse(args); err != nil {
 		return c, err
 	}
@@ -68,6 +75,15 @@ func ValidAddress(s string) bool {
 	// Restrict this teaching scaffold to loopback. This is not authentication.
 	return h == "localhost" || (net.ParseIP(h) != nil && net.ParseIP(h).IsLoopback())
 }
+
+// File size limits (Week 7).
+const (
+	DefaultMaxFileBytes int64 = 10 << 20
+	MaxFileLimit        int64 = 100 << 20
+)
+
+// Storage reports whether the node stores file content (Week 7).
+func (c Config) Storage() bool { return c.Data != "" }
 
 func (c Config) Validate() error {
 	if !ValidID(c.ID) {
@@ -99,6 +115,14 @@ func (c Config) Validate() error {
 
 	if c.EventBuffer < 0 || c.EventBuffer > 1024 { // 0 = default (64)
 		return fmt.Errorf("invalid event buffer: %d (1..1024)", c.EventBuffer)
+	}
+	if c.Data != "" {
+		if c.Seed != "" {
+			return fmt.Errorf("-seed and -data cannot be combined: with storage the catalogue comes from stored files")
+		}
+		if c.MaxFileBytes < 1 || c.MaxFileBytes > MaxFileLimit {
+			return fmt.Errorf("invalid -max-file-bytes: %d (1..%d)", c.MaxFileBytes, MaxFileLimit)
+		}
 	}
 	if len(c.Notify) > 8 {
 		return fmt.Errorf("at most 8 -notify peers")

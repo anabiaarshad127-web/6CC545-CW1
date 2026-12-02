@@ -32,6 +32,7 @@ If the repository has already been cloned, open a terminal in the existing proje
 - `evidence/week05/evidence-record.md` — Week 5 checkpoint evidence.
 - `evidence/final-integration/evidence-record.md` — Final integration evidence.
 - `evidence/week06/evidence-record.md` — Week 6 checkpoint evidence (CW2).
+- `evidence/week07/evidence-record.md` — Week 7 checkpoint evidence (CW2).
 - `docs/architecture.png` — Architecture diagram.
 - `docs/api-and-protocols.md` — HTTP API, messaging and gRPC documentation.
 - `docs/test-results.txt` — Recorded test results.
@@ -165,6 +166,7 @@ The application provides the following endpoints:
 | `/v1/messages` | Reads messages accepted by the node. |
 | `/v1/remote-files` | Requests file metadata from a registered peer using gRPC. |
 | `/v1/events` | Week 6: recent events and event counters (`?kind=` filters). |
+| `/v1/files/{name}` | Week 7: upload (`PUT`) or download (`GET`) file content when `-data` is set. |
 
 Check Node A's health:
 
@@ -282,6 +284,28 @@ sh scripts/check-cw2.sh smoke
 sh scripts/check-cw2.sh acceptance
 sh scripts/check-cw2.sh race
 ```
+
+## File storage (Week 7)
+
+Start a node with its own data folder:
+
+```bash
+cd source
+go run ./cmd/node -id node-a -http 127.0.0.1:8081 -grpc 127.0.0.1:9091 -data ../data-a -max-file-bytes 1048576
+```
+
+Upload with the expected size and SHA-256, then download and compare:
+
+```bash
+printf 'synthetic file\n' > hello.txt
+curl -s -X PUT -H "X-Content-SHA256: $(sha256sum hello.txt | cut -c1-64)" \
+  --data-binary @hello.txt http://127.0.0.1:8081/v1/files/hello.txt
+curl -s http://127.0.0.1:8081/v1/files/hello.txt -o downloaded.txt
+sha256sum hello.txt downloaded.txt
+curl -s http://127.0.0.1:8081/v1/files
+```
+
+On macOS use `shasum -a 256` instead of `sha256sum`. A bad name returns 400, a file over the limit 413, and a digest that does not match the bytes 422; nothing is stored in those cases and no event is published. `-data` cannot be combined with `-seed`.
 
 ## Regenerating Protocol Buffers files
 

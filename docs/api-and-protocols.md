@@ -412,13 +412,70 @@ The supplied `contract_test.go` (acceptance tag) and `internal/events/bus_test.g
 
 ---
 
+## Week 7 — Concurrency-Safe File Storage
+
+### Storage contract
+
+`internal/storage` follows the supplied wireframe:
+
+| Function | Contract |
+|---|---|
+| `New(root, maxBytes)` | Creates the root (mode 0700); a symlinked root is refused. |
+| `ValidateName(name)` | 1–128 ASCII letters, digits, `.`, `_`, `-`; first character a letter or digit; no `..`, no trailing dot, no Windows device name (`CON`, `NUL`, `COM1`… with any extension). Invalid names are rejected, never rewritten. |
+| `Put(ctx, name, r, size, sha)` | Stores exactly `size` bytes whose SHA-256 is `sha` (64 lowercase hex). Both are expectations checked against the bytes that arrive. |
+| `Open(name)` | Returns the content and the metadata of one committed version. The caller closes the reader. A missing name returns an error that wraps `os.ErrNotExist`. |
+| `Snapshot()` | A detached, name-sorted copy of committed metadata. |
+
+The node's data directory is `-data`; content lives in `<data>/files`, a folder that only this node process owns.
+
+### Write path and invariants
+
+1. Check the name, the size claim (`0..maxBytes`) and the digest format before creating anything.
+2. Stream into a private temporary file `.tmp-<random>` in the same folder, reading at most `size+1` bytes so that one extra byte is detected without an unbounded read. The context is checked between chunks.
+3. Compare the exact length and the SHA-256, `fsync` and close the file.
+4. Take the write lock, rename over the visible name and update the index, then release the lock. The directory is synced afterwards (best effort).
+5. Every failure path deletes the temporary file, and the previous committed version stays as it was.
+
+`Open` takes the read lock while it opens the file and copies its metadata, so the two always describe the same version. On Linux, the lab platform, an open file handle keeps reading the version it opened even after a later rename. Go does not promise atomic rename on every platform, so these semantics were tested on Linux only. Rename gives atomic visibility; it is not proof of crash durability. A local `io.Reader` can block without seeing the context, so the HTTP server's read timeout bounds the upload body.
+
+A mutex in one process cannot protect a folder that another process writes; each node has its own folder, and in Compose its own volume.
+
+### Endpoints
+
+| Method and path | Purpose |
+|---|---|
+| `PUT /v1/files/{name}` | Upload. `Content-Length` is the expected size and `X-Content-SHA256` the expected digest; both are required. |
+| `GET` or `HEAD /v1/files/{name}` | Download with `Content-Length` and `X-Content-SHA256`. |
+| `GET /v1/files` | The CW1 catalogue, rebuilt from the store after each commit. gRPC `ListFiles` reads the same catalogue. |
+
+| Status | Body | When |
+|---|---|---|
+| 201 / 200 | `{"file":…, "event":{"delivered":n,"dropped":m}}` | New file / replacement committed. |
+| 400 | `invalid_file_name` or `invalid_sha256_header` | Bad name, or digest header missing or malformed. |
+| 411 | `length_required` | No `Content-Length` (chunked upload). |
+| 413 | `file_too_large` | Over `-max-file-bytes` (default 10 MiB). |
+| 422 | `integrity_failed` | Short body, extra bytes or digest mismatch. |
+| 404 | `file_not_found` | Download of a missing name. |
+
+With `-data`, the Week 6 metadata-only `POST /v1/files` returns 405: metadata without content would be a second, inconsistent source of truth.
+
+### Events
+
+`file.added` is now published only after the commit and the catalogue refresh. The upload response reports how many subscriber queues accepted or dropped the event. A dropped notification never removes the committed file.
+
+### Verification
+
+Supplied contract tests (acceptance tag) and `internal/storage/store_test.go`: names on every path, a short body, one extra byte, a corrupted body, a reader error and cancellation part way (each leaves the previous version and no temporary file), a zero-byte file, a reader that keeps its version during replacement, and 8 writers with 8 readers on one name. `internal/app/storage_test.go`: the real HTTP route, REST and gRPC reading the same metadata, rejected uploads publishing nothing, and 20 parallel uploads. Evidence: `evidence/week07/`.
+
+---
+
 ## Cross-cutting limitations
 
 The prototype demonstrates several communication approaches, but it has limitations that should be considered when interpreting its results.
 
 - The supplied configuration uses loopback addresses for local coursework testing.
 - Peer registration is manual and stored in each node's local registry.
-- The file catalogue stores metadata rather than file contents.
+- Without `-data`, the file catalogue stores metadata rather than file contents (Week 7 adds storage).
 - The message inbox is in memory and does not retain messages after a process restart.
 - UDP does not guarantee delivery or ordering.
 - Request IDs and node IDs support correlation but do not authenticate a peer.

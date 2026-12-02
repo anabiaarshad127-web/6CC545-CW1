@@ -54,6 +54,15 @@ func Run(ctx context.Context, c config.Config) error {
 			_ = srv.Close()
 		}
 		<-done
+		// Week 7: a client can hold a connection on which it never sends a
+		// request (Go's transport dials spare connections under parallel
+		// load). Shutdown waits for such connections, so the deadline is the
+		// bound: after it, the remaining connections are closed and the stop
+		// still counts as clean. Any other error is returned.
+		if errors.Is(shutdownErr, context.DeadlineExceeded) {
+			log.Printf("node=%s HTTP shutdown deadline (%s) reached; remaining idle connections were closed", c.ID, c.Timeout)
+			return nil
+		}
 		if shutdownErr != nil {
 			return fmt.Errorf("HTTP shutdown: %w", shutdownErr)
 		}
