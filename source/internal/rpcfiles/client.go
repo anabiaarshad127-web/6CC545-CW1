@@ -16,7 +16,9 @@ func Fetch(ctx context.Context, address, requester string, timeout time.Duration
 	if ctx == nil {
 		return nil, status.Error(codes.InvalidArgument, "missing context")
 	}
-	if !config.ValidAddress(address) {
+	// The registry has already applied the node's address rule (loopback in
+	// CW1, lab host names in deployment mode); here only the form is checked.
+	if !config.ValidAddress(address) && !config.ValidAdvertisedAddress(address) {
 		return nil, status.Error(codes.InvalidArgument, "invalid remote address")
 	}
 	if !config.ValidID(requester) {

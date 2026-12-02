@@ -33,6 +33,10 @@ If the repository has already been cloned, open a terminal in the existing proje
 - `evidence/final-integration/evidence-record.md` — Final integration evidence.
 - `evidence/week06/evidence-record.md` — Week 6 checkpoint evidence (CW2).
 - `evidence/week07/evidence-record.md` — Week 7 checkpoint evidence (CW2).
+- `evidence/week08/evidence-record.md` — Week 8 checkpoint evidence (CW2).
+- `Dockerfile`, `compose.yaml`, `.dockerignore`, `.env.example` — Week 8 deployment (from the supplied Week 8 pack).
+- `docs/deployment.md` — Compose layout, ports, volumes and health check.
+- `scripts/` — Repeatable Docker checks, run from the submission root.
 - `docs/architecture.png` — Architecture diagram.
 - `docs/api-and-protocols.md` — HTTP API, messaging and gRPC documentation.
 - `docs/test-results.txt` — Recorded test results.
@@ -306,6 +310,24 @@ curl -s http://127.0.0.1:8081/v1/files
 ```
 
 On macOS use `shasum -a 256` instead of `sha256sum`. A bad name returns 400, a file over the limit 413, and a digest that does not match the bytes 422; nothing is stored in those cases and no event is published. `-data` cannot be combined with `-seed`.
+
+## Three nodes with Docker Compose (Week 8)
+
+Requirements: Docker Desktop or Docker Engine with Compose v2, through the module's approved route. Run from the submission root (the folder with `compose.yaml` and `source/`), not from `source/`:
+
+```bash
+cp .env.example .env            # APP_PACKAGE=./cmd/node; GO_IMAGE pins the build image
+docker compose config --quiet   # structural check
+docker compose up --build -d
+docker compose ps               # wait until all three are healthy
+curl -s http://127.0.0.1:8081/healthz
+curl -s http://127.0.0.1:8082/healthz
+curl -s http://127.0.0.1:8083/healthz
+curl -s 'http://127.0.0.1:8081/v1/remote-files?peer_id=node-b'
+docker compose down             # keeps the volumes; down -v deletes them
+```
+
+Each node reports its own ID and registers its seed (`/v1/peers`). To check Docker plumbing first, run with `APP_PACKAGE=./cmd/deploycheck`; that probe is setup evidence only. `scripts/week08-compose-check.sh` runs the whole Week 8 check (probe, image tests, three nodes, a remote call, isolation, stop and restart, persistence) and writes `evidence/week08/compose-run.txt`. Configuration variables and rules are in `docs/api-and-protocols.md`; the layout is in `docs/deployment.md`.
 
 ## Regenerating Protocol Buffers files
 

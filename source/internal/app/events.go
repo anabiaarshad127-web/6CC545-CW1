@@ -38,7 +38,7 @@ const (
 )
 
 // AllKinds lists the kinds the consumers subscribe to.
-var AllKinds = []string{KindFileAdded, KindPeerFileAdded}
+var AllKinds = []string{KindFileAdded, KindPeerFileAdded, KindPeerDiscovered}
 
 const recentEvents = 100
 

@@ -9,6 +9,7 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"sync/atomic"
 	"time"
 )
 
@@ -24,7 +25,19 @@ func Run(ctx context.Context, c config.Config) error {
 	defer cancel()
 	mux := http.NewServeMux()
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) { httpapi.ErrorJSON(w, 404, "not_found") })
-	mux.HandleFunc("/healthz", httpapi.Health(c.ID))
+	// Week 8: /healthz is local readiness. It returns 503 until storage is
+	// recovered and the HTTP listener is open, and again once shutdown
+	// starts. It does not depend on peers: a peer failure is expected
+	// behaviour, not an unhealthy node.
+	var ready atomic.Bool
+	health := httpapi.Health(c.ID)
+	mux.HandleFunc("/healthz", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodGet && !ready.Load() {
+			httpapi.WriteJSON(w, http.StatusServiceUnavailable, map[string]string{"node_id": c.ID, "status": "not_ready"})
+			return
+		}
+		health(w, r)
+	})
 	stop, err := Wire(ctx, c, mux)
 	if err != nil {
 		return err
@@ -38,7 +51,12 @@ func Run(ctx context.Context, c config.Config) error {
 	srv := &http.Server{Handler: mux, ReadHeaderTimeout: c.Timeout, ReadTimeout: 2 * c.Timeout, WriteTimeout: 2 * c.Timeout, IdleTimeout: 30 * time.Second}
 	done := make(chan error, 1)
 	go func() { done <- srv.Serve(ln) }()
-	log.Printf("node=%s http=%s ready (loopback teaching service; no authentication)", c.ID, ln.Addr())
+	ready.Store(true)
+	if c.Container() {
+		log.Printf("node=%s http=%s advertise=%s ready (deployment mode, closed lab, no TLS until Week 9)", c.ID, ln.Addr(), c.HTTPAdvertise)
+	} else {
+		log.Printf("node=%s http=%s ready (loopback teaching service; no authentication)", c.ID, ln.Addr())
+	}
 	select {
 	case err = <-done:
 		if errors.Is(err, http.ErrServerClosed) {
@@ -46,6 +64,7 @@ func Run(ctx context.Context, c config.Config) error {
 		}
 		return err
 	case <-ctx.Done():
+		ready.Store(false)
 		// Use a fresh context: the application context is already cancelled.
 		shutdownCtx, closeCtx := context.WithTimeout(context.Background(), c.Timeout)
 		defer closeCtx()

@@ -469,6 +469,54 @@ Supplied contract tests (acceptance tag) and `internal/storage/store_test.go`: n
 
 ---
 
+## Week 8 — Configuration, Deployment and Readiness
+
+### External configuration
+
+Values come from a command-line flag, then an environment variable, then the documented local default. An explicit flag always wins. Without any of the new variables the node behaves exactly as in CW1 (loopback only).
+
+| Variable | Flag | Meaning |
+|---|---|---|
+| `NODE_ID` | `-id` | Node identity. |
+| `HTTP_ADDR` | `-http` | HTTP listen address (`0.0.0.0:8080` in a container). |
+| `GRPC_ADDR` | `-grpc` | gRPC listen address (`0.0.0.0:9090`). |
+| `HTTP_ADVERTISE` | `-http-advertise` | URL other nodes use for this node's API, e.g. `http://node-a:8080`. |
+| `GRPC_ADVERTISE` | `-grpc-advertise` | `host:port` other nodes use for gRPC, e.g. `node-a:9090`. |
+| `DATA_DIR` | `-data` | The node's own data directory (one volume per node). |
+| `PEER_SEEDS` | `-peer-seeds` | Comma-separated bootstrap candidates (Week 8: gRPC `host:port`). At most 8. |
+| `MAX_FILE_BYTES` | `-max-file-bytes` | Largest accepted file (default 10 MiB, at most 100 MiB). |
+
+### Deployment mode and validation
+
+A node is in deployment mode when its HTTP or gRPC listener is not a loopback address. The CW1 loopback rule was kept for every other case, and deployment mode adds its own checks instead of removing validation:
+
+- `DATA_DIR` is required.
+- `HTTP_ADVERTISE` must be `http://host:port` and `GRPC_ADVERTISE` `host:port`, where host is an IP or a lowercase lab DNS name. `0.0.0.0`, paths, queries and user information are refused: an unspecified address is a listen address, never a destination.
+- The CW1 TCP and UDP sockets stay loopback-only. They are kept for regression tests in their closed scope and are not part of the deployment.
+- Peer addresses in the registry may then be lab host names such as `node-b:9090`. An advertised address is untrusted input: accepting it does not authorise contacting arbitrary hosts.
+
+Invalid configuration stops the node before any listener opens.
+
+### Seeds
+
+For each seed the node calls the gRPC `ListFiles` method with the normal timeout. A seed that answers is registered in the CW1 peer registry under the node ID it reports, with its gRPC address (its HTTP address is unknown, so it is left empty), and `peer.discovered` is published. A seed that is not up yet is retried every second, at most 60 times. Peers can start in any order: there is no startup dependency between them. In Week 8 the reported ID is an unauthenticated claim in the closed lab; Week 9 binds identities to certificates. Docker DNS gives reachability, not membership or authentication.
+
+### Health and readiness
+
+`GET /healthz` reports local readiness only: 503 `not_ready` until storage has been recovered and the HTTP listener is open, then 200 with the node ID, and 503 again once shutdown starts. It does not depend on peers, because a peer failure is expected behaviour. It contains no file list or other sensitive data. The Compose health check calls it with the supplied `cmd/probe`.
+
+### Restart and recovery
+
+`Store.Recover` runs before the node reports ready. It removes leftover `.tmp-` files, skips symlinks, folders, invalid names and oversized files without following them, re-hashes every committed file and only then replaces the index. Validity is never inferred from a name.
+
+### Shutdown
+
+The node stops on SIGINT or SIGTERM (`docker stop`). It marks itself not ready, stops gRPC, closes listeners, cancels workers (seed retries, Forward), closes the event bus, waits for every goroutine, and shuts the HTTP server down within `-timeout`. Library code never calls `os.Exit`.
+
+The Compose layout is in `docs/deployment.md`.
+
+---
+
 ## Cross-cutting limitations
 
 The prototype demonstrates several communication approaches, but it has limitations that should be considered when interpreting its results.

@@ -33,7 +33,7 @@ func Wire(ctx context.Context, c config.Config, mux *http.ServeMux) (func(), err
 	status := state.NewStatus()
 	mux.HandleFunc("/v1/status", httpapi.StatusResource(status))
 
-	peers := state.NewRegistry()
+	peers := state.NewRegistryWith(c.AddressRule())
 	catalog := state.NewCatalog()
 
 	if c.Seed != "" {
@@ -83,6 +83,11 @@ func Wire(ctx context.Context, c config.Config, mux *http.ServeMux) (func(), err
 			hub.close()
 			return nil, err
 		}
+		// Week 8: rebuild committed metadata before the node reports ready.
+		if err := files.store.Recover(ctx); err != nil {
+			hub.close()
+			return nil, fmt.Errorf("recover storage: %w", err)
+		}
 		if err := files.refreshCatalog(); err != nil {
 			hub.close()
 			return nil, err
@@ -117,6 +122,15 @@ func Wire(ctx context.Context, c config.Config, mux *http.ServeMux) (func(), err
 	}
 	if len(c.Notify) > 0 {
 		hub.forward(serviceCtx, &wg, notifyOverTCP(c.ID, c.Notify, c.Timeout))
+	}
+	// Week 8: contact each gRPC seed with bounded retries; a seed that
+	// answers is registered under the node ID it reports.
+	for _, seed := range c.PeerSeeds {
+		wg.Add(1)
+		go func(seed string) {
+			defer wg.Done()
+			discoverSeed(serviceCtx, c, seed, peers, hub, logger)
+		}(seed)
 	}
 
 	mux.HandleFunc("/v1/messages", func(w http.ResponseWriter, r *http.Request) {

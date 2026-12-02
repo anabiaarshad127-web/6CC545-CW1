@@ -1,0 +1,7 @@
+/secrets/
+/.env
+/source/bin/
+/source/*.exe
+**/*.key
+# local node data folders used in the runbook
+/data-*/

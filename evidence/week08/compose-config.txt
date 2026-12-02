@@ -1,0 +1,177 @@
+$ docker compose version
+Docker Compose version v5.7.1
+
+$ docker compose config --quiet && echo valid
+valid
+
+$ docker compose config   # week 8 has no interpolated secrets, so the rendered file is safe to show
+name: cw2-lab
+services:
+  node-a:
+    restart: "no"
+    environment:
+      DATA_DIR: /data
+      GRPC_ADDR: 0.0.0.0:9090
+      GRPC_ADVERTISE: node-a:9090
+      HTTP_ADDR: 0.0.0.0:8080
+      HTTP_ADVERTISE: http://node-a:8080
+      NODE_ID: node-a
+      PEER_SEEDS: node-b:9090
+    init: true
+    networks:
+      peers: null
+    read_only: true
+    stop_grace_period: 10s
+    tmpfs:
+      - /tmp
+    volumes:
+      - type: volume
+        source: data-a
+        target: /data
+        volume: {}
+    build:
+      context: <submission root>
+      dockerfile: Dockerfile
+      args:
+        APP_PACKAGE: ./cmd/node
+        GO_IMAGE: golang:1.27.3-bookworm
+    healthcheck:
+      test:
+        - CMD
+        - /app/probe
+        - -url
+        - http://127.0.0.1:8080/healthz
+      timeout: 3s
+      interval: 5s
+      retries: 6
+      start_period: 5s
+    ports:
+      - mode: ingress
+        host_ip: 127.0.0.1
+        target: 8080
+        published: "8081"
+        protocol: tcp
+  node-b:
+    restart: "no"
+    environment:
+      DATA_DIR: /data
+      GRPC_ADDR: 0.0.0.0:9090
+      GRPC_ADVERTISE: node-b:9090
+      HTTP_ADDR: 0.0.0.0:8080
+      HTTP_ADVERTISE: http://node-b:8080
+      NODE_ID: node-b
+      PEER_SEEDS: node-c:9090
+    init: true
+    networks:
+      peers: null
+    read_only: true
+    stop_grace_period: 10s
+    tmpfs:
+      - /tmp
+    volumes:
+      - type: volume
+        source: data-b
+        target: /data
+        volume: {}
+    build:
+      context: <submission root>
+      dockerfile: Dockerfile
+      args:
+        APP_PACKAGE: ./cmd/node
+        GO_IMAGE: golang:1.27.3-bookworm
+    healthcheck:
+      test:
+        - CMD
+        - /app/probe
+        - -url
+        - http://127.0.0.1:8080/healthz
+      timeout: 3s
+      interval: 5s
+      retries: 6
+      start_period: 5s
+    ports:
+      - mode: ingress
+        host_ip: 127.0.0.1
+        target: 8080
+        published: "8082"
+        protocol: tcp
+  node-c:
+    restart: "no"
+    environment:
+      DATA_DIR: /data
+      GRPC_ADDR: 0.0.0.0:9090
+      GRPC_ADVERTISE: node-c:9090
+      HTTP_ADDR: 0.0.0.0:8080
+      HTTP_ADVERTISE: http://node-c:8080
+      NODE_ID: node-c
+      PEER_SEEDS: node-a:9090
+    init: true
+    networks:
+      peers: null
+    read_only: true
+    stop_grace_period: 10s
+    tmpfs:
+      - /tmp
+    volumes:
+      - type: volume
+        source: data-c
+        target: /data
+        volume: {}
+    build:
+      context: <submission root>
+      dockerfile: Dockerfile
+      args:
+        APP_PACKAGE: ./cmd/node
+        GO_IMAGE: golang:1.27.3-bookworm
+    healthcheck:
+      test:
+        - CMD
+        - /app/probe
+        - -url
+        - http://127.0.0.1:8080/healthz
+      timeout: 3s
+      interval: 5s
+      retries: 6
+      start_period: 5s
+    ports:
+      - mode: ingress
+        host_ip: 127.0.0.1
+        target: 8080
+        published: "8083"
+        protocol: tcp
+networks:
+  peers:
+    name: cw2-lab_peers
+    driver: bridge
+volumes:
+  data-a:
+    name: cw2-lab_data-a
+  data-b:
+    name: cw2-lab_data-b
+  data-c:
+    name: cw2-lab_data-c
+x-node:
+  build:
+    args:
+      APP_PACKAGE: ./cmd/node
+      GO_IMAGE: golang:1.27.3-bookworm
+    context: .
+    dockerfile: Dockerfile
+  healthcheck:
+    interval: 5s
+    retries: 6
+    start_period: 5s
+    test:
+      - CMD
+      - /app/probe
+      - -url
+      - http://127.0.0.1:8080/healthz
+    timeout: 3s
+  init: true
+  networks:
+    - peers
+  read_only: true
+  restart: "no"
+  stop_grace_period: 10s
+  tmpfs:
+    - /tmp

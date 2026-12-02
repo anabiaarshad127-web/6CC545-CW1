@@ -308,3 +308,57 @@ func BenchmarkParallelOpenRead64KiB(b *testing.B) {
 		}
 	})
 }
+
+// Week 8: Recover rebuilds the index from committed files only. A leftover
+// temporary file is removed; a symlink (here to a file outside the root), a
+// directory, an invalid name and an oversized file are not indexed.
+func TestWeek08_RecoverAfterRestart(t *testing.T) {
+	s, dir := newStore(t, 64)
+	put(s, "keep.txt", []byte("committed"))
+	outside := filepath.Join(t.TempDir(), "secret.txt")
+	os.WriteFile(outside, []byte("outside the root"), 0600)
+	os.Symlink(outside, filepath.Join(dir, "link.txt"))
+	os.WriteFile(filepath.Join(dir, TempPrefix+"crash123"), []byte("partial"), 0600)
+	os.Mkdir(filepath.Join(dir, "subdir"), 0700)
+	os.WriteFile(filepath.Join(dir, "BAD NAME.txt"), []byte("x"), 0600)
+	os.WriteFile(filepath.Join(dir, "huge.bin"), bytes.Repeat([]byte("x"), 65), 0600)
+
+	s2, err := New(dir, 64)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s2.Recover(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	list, _ := s2.Snapshot()
+	if len(list) != 1 || list[0].Name != "keep.txt" || list[0].SHA256 != sum([]byte("committed")) {
+		t.Fatalf("recovered %v", list)
+	}
+	if _, err := os.Lstat(filepath.Join(dir, TempPrefix+"crash123")); !os.IsNotExist(err) {
+		t.Fatal("abandoned temporary file not removed")
+	}
+	if _, _, err := s2.Open("link.txt"); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("symlink served: %v", err)
+	}
+	if b, _ := os.ReadFile(outside); string(b) != "outside the root" {
+		t.Fatal("recovery touched a file outside the root")
+	}
+}
+
+// Recover hashes the bytes on disk, so a file changed while the node was
+// stopped is listed with its real digest, never the old one.
+func TestWeek08_RecoverHashesActualContent(t *testing.T) {
+	s, dir := newStore(t, 64)
+	put(s, "a.txt", []byte("original"))
+	os.WriteFile(filepath.Join(dir, "a.txt"), []byte("edited while stopped"), 0600)
+	s2, _ := New(dir, 64)
+	s2.Recover(context.Background())
+	if m, _ := s2.Get("a.txt"); m.SHA256 != sum([]byte("edited while stopped")) {
+		t.Fatalf("recovered stale digest %+v", m)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if err := s2.Recover(ctx); !errors.Is(err, context.Canceled) {
+		t.Fatalf("cancelled recovery: %v", err)
+	}
+}

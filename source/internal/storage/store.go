@@ -266,9 +266,72 @@ func (s *Store) Snapshot() ([]Metadata, error) {
 	return out, nil
 }
 
+// Recover rebuilds the committed metadata after a restart (Week 8, Task 8.6).
+// Leftover private temporary files are removed. Only regular files with a
+// valid name and a size within the limit are indexed, and each is re-hashed:
+// validity is never inferred from the name. Symlinks, directories and other
+// entries are skipped and never followed. Recover replaces the index only
+// after the whole scan succeeds.
 func (s *Store) Recover(ctx context.Context) error {
-	// TODO 8.6: rebuild committed metadata on restart, ignore/remove abandoned
-	// temp files, revalidate names/sizes/hashes; do not follow symlinks. A clear
-	// private-temp naming convention is needed. Never infer validity from name.
-	return ErrNotImplemented
+	entries, err := os.ReadDir(s.root)
+	if err != nil {
+		return err
+	}
+	files := make(map[string]Metadata, len(entries))
+	for _, e := range entries {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		name := e.Name()
+		path := filepath.Join(s.root, name)
+		info, err := os.Lstat(path)
+		if err != nil || !info.Mode().IsRegular() {
+			continue // symlinks, directories and devices are not store files
+		}
+		if strings.HasPrefix(name, TempPrefix) {
+			_ = os.Remove(path) // abandoned by a crash before commit
+			continue
+		}
+		if ValidateName(name) != nil || info.Size() > s.maxBytes {
+			continue
+		}
+		m, err := hashFile(ctx, path, name)
+		if err != nil {
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
+			continue
+		}
+		files[name] = m
+	}
+	s.mu.Lock()
+	s.files = files
+	s.mu.Unlock()
+	return nil
+}
+
+func hashFile(ctx context.Context, path, name string) (Metadata, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return Metadata{}, err
+	}
+	defer f.Close()
+	h := sha256.New()
+	buf := make([]byte, 32<<10)
+	var n int64
+	for {
+		if err := ctx.Err(); err != nil {
+			return Metadata{}, err
+		}
+		k, rerr := f.Read(buf)
+		h.Write(buf[:k])
+		n += int64(k)
+		if rerr == io.EOF {
+			break
+		}
+		if rerr != nil {
+			return Metadata{}, rerr
+		}
+	}
+	return Metadata{Name: name, Size: n, SHA256: hex.EncodeToString(h.Sum(nil))}, nil
 }
