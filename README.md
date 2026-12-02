@@ -348,6 +348,19 @@ curl --cacert secrets/ca.crt -H @/tmp/hdr https://localhost:8441/v1/peers
 
 Do not paste token output into evidence or chat. `cmd/request` can also send it from a file: `go run ./cmd/request -url https://localhost:8441/v1/files -ca ../secrets/ca.crt -token-file /tmp/tok`. Reader tokens can read; writer tokens can also upload. `scripts/week09-security-check.sh` runs the whole secure check and writes `evidence/week09/compose-secure-run.txt`. Roles, routes and errors are in `docs/api-and-protocols.md` (Week 9); the threat model is `docs/threat-model.md`.
 
+## Membership and synchronisation (Week 10)
+
+With `compose.secure.yaml` the three nodes find each other from their seeds, announce themselves every second over mutual TLS, and copy each other's files. Using the token header file from the previous section:
+
+```bash
+curl --cacert secrets/ca.crt -H @/tmp/hdr https://localhost:8441/v1/membership   # live members and incarnation
+curl --cacert secrets/ca.crt -H @/tmp/hdr https://localhost:8442/v1/sync         # versions, quarantine, counters
+docker compose -f compose.secure.yaml stop node-a    # node-b and node-c continue
+docker compose -f compose.secure.yaml start node-a   # returns with a new incarnation and catches up
+```
+
+`scripts/final-acceptance.sh` runs every Go check and the whole three-container scenario and writes `evidence/final/acceptance-run.txt`. Rules and formats are in `docs/api-and-protocols.md` (Week 10).
+
 ## Regenerating Protocol Buffers files
 
 Regenerate the Go bindings only if the Protocol Buffers definitions have changed and the generated files need updating.
@@ -382,9 +395,9 @@ If a port remains occupied, check for a node process that has not stopped before
 
 - The supplied node scripts bind services to loopback addresses for local testing. They are not configured for public deployment.
 - TLS, JWT and mutual TLS are enforced only with `SECURITY_MODE=required` (`compose.secure.yaml`). The loopback scripts and `compose.yaml` (`insecure-lab`) are unauthenticated and for the closed lab only.
-- Peer registration and file metadata catalogues are held in memory and are not persistent.
+- Outside the Week 10 cluster profile, peer registration and metadata catalogues are held in memory. In the cluster profile, file content, versions, the incarnation and replay watermarks persist under `DATA_DIR`.
 - The message inbox is held in memory and is cleared when the node stops.
-- Remote file requests return metadata rather than actual file contents.
+- The CW1 `/v1/remote-files` call returns metadata only; content moves between nodes through the Week 10 verified transfer.
 - Remote metadata requests depend on the selected peer and its gRPC service being available.
 - Outside secure mode the gRPC `requester_id` does not prove the requester's identity; in secure mode it must equal the caller's certificate identity.
 - UDP delivery is not guaranteed.
@@ -397,9 +410,12 @@ See the following files for more information:
 - `docs/api-and-protocols.md` — API and protocol documentation.
 - `docs/deployment.md` — Compose layouts (cleartext lab and secure).
 - `docs/threat-model.md` — Week 9 assets, trust boundaries, roles and residual risks.
+- `docs/cw2-architecture.png` (source `cw2-architecture.dot`) — CW2 node architecture.
+- `docs/acceptance-matrix.md` — CW2-RT0 and CW2-AT1 to AT7 with evidence files.
+- `report/` — the CW2 report.
 - `docs/test-results.txt` — Recorded test results.
 - `docs/architecture.png` — Architecture diagram.
-- `evidence/week01/` to `evidence/week09/` — Evidence records for the weekly checkpoints.
+- `evidence/week01/` to `evidence/week10/` and `evidence/final/` — Evidence records for the weekly checkpoints.
 - `evidence/final-integration/` — Evidence for final integration.
 - `implementation-log.md` — Implementation history and AI-use disclosure.
 - `source/docs/week01-design-note.md` — Week 1 design note.

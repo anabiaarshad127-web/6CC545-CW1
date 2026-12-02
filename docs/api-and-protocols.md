@@ -578,12 +578,77 @@ The server is `grpc.NewServer(grpc.Creds(credentials.NewTLS(...)), grpc.UnaryInt
 
 ---
 
+## Week 10 — Membership, Versioned Metadata and Reconciliation
+
+Active in secure mode when the node has storage (`DATA_DIR`) and the peer listener. Diagram: `docs/cw2-architecture.png`.
+
+### Settings
+
+| Variable | Flag | Default | Meaning |
+|---|---|---|---|
+| `HEARTBEAT_INTERVAL` | `-heartbeat` | 1s | Announcement interval (50ms..10s). |
+| `MEMBER_TTL` | `-member-ttl` | 4s | Expiry after the last accepted announcement (at least two heartbeats). |
+| `SYNC_INTERVAL` | `-sync-interval` | 5s | Periodic anti-entropy. |
+| — | `-sync-workers` | 2 | Concurrent peer reconciliations (1..8). |
+
+With the defaults a stopped peer is reported expired 4 to 5 s after its last accepted announcement (TTL plus up to one tick). This is a scheduling expectation, not a real-time guarantee, and expiry means "not heard from", not "dead".
+
+### Durable state (`DATA_DIR/state`, outside the file root)
+
+| File | Content | Rule |
+|---|---|---|
+| `node.json` | node ID, incarnation | Incremented and synced before the first announcement. Corrupt, belonging to another node, or missing while other state exists: the node refuses to start. |
+| `watermarks.json` | last accepted (incarnation, sequence) per peer | Restored and validated before any listener opens; written after each accepted announcement. |
+| `versions.json` | logical clock, versioned catalogue, quarantine | Written atomically after each commit. At start-up a stored file whose size and digest match its record keeps its version; any other stored file gets a new local version; a record without a file is dropped. |
+
+All writes use a temporary file, fsync, rename and a folder fsync.
+
+### Membership and gossip
+
+`POST /v1/peer/announce` (peer listener; enrolled certificate plus a reader token whose subject is that identity). Body, at most 64 KiB, unknown fields refused:
+
+```json
+{"announcement":{"id":"node-b","address":"https://node-b:9444","incarnation":2,"sequence":17},
+ "grpc_advertise":"node-b:9443","candidates":[{"id":"node-c","address":"https://node-c:9444"}]}
+```
+
+| Result | Status |
+|---|---|
+| accepted | 200 `{"accepted":true,"candidates":[…]}` (the receiver's live members, at most 32) |
+| `announcement.id` differs from the certificate identity | 403 `identity_mismatch` |
+| (incarnation, sequence) not above the stored watermark | 409 `stale_announcement`; liveness is not refreshed |
+| malformed, over 64 KiB, more than 32 candidates, zero counters, non-https address | 400 `invalid_announcement` |
+| roster full (more identities than the allow-list) | 403 `membership_full` |
+
+A peer becomes a member only by its own direct announcement. Seeds and gossip candidates are addresses to try: a seed is first asked `hello` to prove which identity answers there, and a candidate is contacted only through a client that completes the handshake with that identity alone. On joining, the peer is registered (with its gRPC address) and `peer.joined` is published; on expiry it is marked offline, `peer.expired` is published, and its last address returns to the candidate list so a restarted peer is found again. Watermarks are kept after expiry and across restarts, so an old captured announcement can never make a peer live again.
+
+### Versioned catalogue and conflict rule
+
+Each file has `(version, writer_id)`. A local write takes `version = max observed + 1` (`syncstate.NextVersion`, which refuses to overflow). Ordering: higher version wins, then the lexicographically larger writer ID. Equal writer and version with a different size or digest is an equivocation: nothing is installed, the local file is kept, and both records are kept in the quarantine list (`GET /v1/sync`). The rule is deterministic, so all nodes choose the same winner from the same records, but a losing concurrent edit is discarded (no conflict archive in this baseline). Deletion is out of scope.
+
+`GET /v1/peer/catalog` (peer listener) returns `{"node_id","files":[{name,size,sha256,version,writer_id}]}`, at most 4096 records and 2 MiB.
+
+### Reconciliation
+
+1. Work is queued per peer (bounded queue of 128, duplicates merged) by a `peer.file.added` event, by a peer joining, and every `SYNC_INTERVAL` for each live member.
+2. A worker fetches the catalogue with the node timeout, validates it (`node_id` must be the peer), and runs `syncstate.PlanWithConflicts` against a snapshot of the local catalogue.
+3. For each winner it takes the per-name lock, re-reads the current version and drops the proposal if it no longer wins, then runs `transfer.Fetch` (https only, host equal to the member's authenticated address, no redirects, 30 s deadline, exact size and SHA-256 through `Store.Put`), and only after the bytes are committed installs the version record. The lock is held through the transfer; local uploads of the same name take the same lock. No global lock is held during network I/O.
+4. `file.synced` is published. A failed transfer leaves the previous file and version unchanged. A failing peer is backed off (1 s doubling to 30 s). Workers stop when the node context ends; an in-flight transfer is cancelled and its temporary file removed.
+
+Per-name locking can delay an upload of the same name behind a slow transfer; the transfer deadline bounds that wait.
+
+### Client API views
+
+`GET /v1/membership` (reader): incarnation, current sequence, live members with incarnation, sequence and age, candidates, watermarks and counters. `GET /v1/sync` (reader): clock, versioned files, quarantine and counters.
+
+---
+
 ## Cross-cutting limitations
 
 The prototype demonstrates several communication approaches, but it has limitations that should be considered when interpreting its results.
 
 - The supplied configuration uses loopback addresses for local coursework testing.
-- Peer registration is manual and stored in each node's local registry.
+- Outside the secure cluster profile, peer registration is manual and stored in each node's local registry.
 - Without `-data`, the file catalogue stores metadata rather than file contents (Week 7 adds storage).
 - The message inbox is in memory and does not retain messages after a process restart.
 - UDP does not guarantee delivery or ordering.

@@ -54,6 +54,20 @@ This covers the secure profile (`SECURITY_MODE=required`, `compose.secure.yaml`)
 | Incomplete configuration | Startup fails if a file is missing, the key is shorter than 32 bytes, the certificate identity differs from `NODE_ID`, an advertised URL is not https, or the allow-list is empty. | startup tests and live refusals |
 | Resource exhaustion by a peer | Bounded bodies (4 KiB JSON, file size limit), header limit 16 KiB, read/write timeouts, gRPC message limits. | Week 7/8 limits kept |
 
+## Week 10 additions
+
+| Threat | Control |
+|---|---|
+| A captured announcement is replayed to revive a stopped peer | Durable (incarnation, sequence) watermarks per identity, kept after expiry and across restarts; a replay gets 409 and does not refresh liveness. |
+| A node vouches for a fake member | Gossip entries are candidates only; membership needs a direct announcement over mutual TLS from that identity. |
+| A peer tricks a node into fetching from an arbitrary URL | Transfers go only to the address of an authenticated live member, https only, exact host match, no redirects. |
+| Corrupt or truncated content | Size and SHA-256 from the version record are enforced by `Store.Put`; failure keeps the previous file and version. |
+| A slow download overwrites a newer version | Per-name lock held from the re-check through the commit of bytes and version. |
+| Two different contents under one (writer, version) | Equivocation: not installed, both records quarantined and reported. |
+| Oversized gossip or catalogue | 64 KiB / 32 candidates per announcement; 4096 records and 2 MiB per catalogue. |
+
+An enrolled node is still trusted: it can announce false file versions with valid digests of its own content, and this design does not provide Byzantine agreement.
+
 ## The shared HS256 key
 
 HS256 is symmetric: the key that verifies a token is the same key that signs one. Every node holds `jwt.key`, so any node, or anyone who reads that file, can issue a `writer` token for any subject. That is why nodes use it to sign their own short-lived reader tokens (`sub` = node ID, 2 minutes) for peer calls. In this design a compromised node is a compromised cluster. The certificate binding limits what a stolen *token* can do on peer paths, because the subject must match the caller's certificate, but it does not limit a stolen *key*. An asymmetric algorithm (ES256 with a separate issuer holding the private key, nodes holding only the public key) would remove this; it was not used because the supplied contract fixes HS256.

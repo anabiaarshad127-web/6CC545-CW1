@@ -38,6 +38,14 @@ func Run(ctx context.Context, c config.Config) error {
 		}
 		health(w, r)
 	})
+	// Logged after every deferred cleanup below has run (defers run last-in
+	// first-out), so the figure covers listeners, workers and the bus.
+	var stopStart time.Time
+	defer func() {
+		if !stopStart.IsZero() {
+			log.Printf("node=%s shutdown completed in %s", c.ID, time.Since(stopStart).Round(time.Millisecond))
+		}
+	}()
 	w, err := wire(ctx, c, mux)
 	if err != nil {
 		return err
@@ -76,6 +84,7 @@ func Run(ctx context.Context, c config.Config) error {
 		}
 		return err
 	case <-ctx.Done():
+		stopStart = time.Now()
 		ready.Store(false)
 		// Use a fresh context: the application context is already cancelled.
 		shutdownCtx, closeCtx := context.WithTimeout(context.Background(), c.Timeout)

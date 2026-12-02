@@ -1,0 +1,99 @@
+# Commit under test: fce164474ea93c3da360af69b2ce95dac7aebd1b (working tree of the checkpoint)
+$ go version
+go version go1.24.7 linux/amd64
+$ go env GOOS GOARCH CGO_ENABLED CC
+linux amd64 1 gcc 
+$ cc --version | head -1
+cc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+
+$ sh scripts/check-cw2.sh smoke
+ok  	example.edu/6cc545/cw1/internal/events	0.562s
+ok  	example.edu/6cc545/cw1/internal/storage	0.295s
+ok  	example.edu/6cc545/cw1/internal/security	0.005s
+ok  	example.edu/6cc545/cw1/internal/membership	0.005s
+ok  	example.edu/6cc545/cw1/internal/transfer	0.167s
+ok  	example.edu/6cc545/cw1/internal/syncstate	0.003s
+
+$ go test -tags acceptance ./internal/membership ./internal/transfer ./internal/syncstate -count=1 -timeout 60s -v
+--- PASS: TestMembershipReplayExpiryRestart (0.00s)
+--- PASS: TestIdentityAndCapacity (0.00s)
+--- PASS: TestScaffoldAllocation (0.00s)
+--- PASS: TestRejectedInputChangesNothing (0.00s)
+--- PASS: TestExpiryUsesLocalReceiveTimeAndSnapshotsAreDetached (0.00s)
+--- PASS: TestRestoreValidatesAndNeverLowers (0.00s)
+ok  	example.edu/6cc545/cw1/internal/membership	0.004s
+--- PASS: TestVerifiedFetchAndTamper (0.01s)
+--- PASS: TestRejectWrongDestinationAndRedirect (0.00s)
+--- PASS: TestRejectsWithoutContactAndKeepsOldFile (0.01s)
+--- PASS: TestCancelledTransferIsBounded (0.15s)
+ok  	example.edu/6cc545/cw1/internal/transfer	0.175s
+--- PASS: TestDeterministicOrdering (0.00s)
+--- PASS: TestInconsistentVersionRejected (0.00s)
+--- PASS: TestWinnerIndependentOfArrivalOrder (0.00s)
+--- PASS: TestPlanValidationAndConflicts (0.00s)
+--- PASS: TestNextVersionOverflow (0.00s)
+--- PASS: TestPlanDownloadsWinnersOnly (0.00s)
+--- PASS: TestPlanRejectsDuplicateNames (0.00s)
+ok  	example.edu/6cc545/cw1/internal/syncstate	0.003s
+
+$ go test -race -tags acceptance ./internal/membership ./internal/transfer ./internal/syncstate -count=1 -timeout 60s
+ok  	example.edu/6cc545/cw1/internal/membership	1.018s
+ok  	example.edu/6cc545/cw1/internal/transfer	1.215s
+ok  	example.edu/6cc545/cw1/internal/syncstate	1.015s
+
+$ go test -race ./internal/app -run Week10 -count=1 -v
+--- PASS: TestWeek10_ThreeNodesMembershipTransferAndSeedLoss (4.70s)
+--- PASS: TestWeek10_ConflictingWritersConvergeDeterministically (2.06s)
+--- PASS: TestWeek10_AnnouncementReplayIdentityBoundsAndRestart (1.10s)
+--- PASS: TestWeek10_StateFailsClosed (0.16s)
+    --- PASS: TestWeek10_StateFailsClosed/missing_node.json (0.03s)
+    --- PASS: TestWeek10_StateFailsClosed/corrupt_watermarks (0.03s)
+    --- PASS: TestWeek10_StateFailsClosed/corrupt_versions (0.03s)
+    --- PASS: TestWeek10_StateFailsClosed/corrupt_node.json (0.03s)
+    --- PASS: TestWeek10_StateFailsClosed/another_node (0.03s)
+--- PASS: TestWeek10_FailedTransfersKeepCommittedFileAndVersion (0.27s)
+--- PASS: TestWeek10_ProposalsAndLocalWritesRespectOwnership (0.22s)
+    --- PASS: TestWeek10_ProposalsAndLocalWritesRespectOwnership/older_first (0.07s)
+    --- PASS: TestWeek10_ProposalsAndLocalWritesRespectOwnership/newer_first (0.07s)
+--- PASS: TestWeek10_EquivocationIsQuarantinedAndPersisted (0.01s)
+--- PASS: TestWeek10_RestartRulesForVersions (0.01s)
+ok  	example.edu/6cc545/cw1/internal/app	9.539s
+
+$ go test ./... -count=1 -timeout 60s
+ok  	example.edu/6cc545/cw1/cmd/devcert	0.008s
+ok  	example.edu/6cc545/cw1/examples/firstfunction	0.003s
+ok  	example.edu/6cc545/cw1/internal/app	12.077s
+ok  	example.edu/6cc545/cw1/internal/config	0.004s
+ok  	example.edu/6cc545/cw1/internal/events	0.511s
+ok  	example.edu/6cc545/cw1/internal/httpapi	0.006s
+ok  	example.edu/6cc545/cw1/internal/ipc	1.930s
+ok  	example.edu/6cc545/cw1/internal/membership	0.003s
+ok  	example.edu/6cc545/cw1/internal/model	0.003s
+ok  	example.edu/6cc545/cw1/internal/rpcfiles	0.006s
+ok  	example.edu/6cc545/cw1/internal/security	0.003s
+ok  	example.edu/6cc545/cw1/internal/state	0.004s
+ok  	example.edu/6cc545/cw1/internal/storage	0.218s
+ok  	example.edu/6cc545/cw1/internal/syncstate	0.003s
+ok  	example.edu/6cc545/cw1/internal/transfer	0.173s
+
+$ go test -race -tags acceptance ./... -count=1 -timeout 120s
+ok  	example.edu/6cc545/cw1/cmd/devcert	1.035s
+ok  	example.edu/6cc545/cw1/examples/firstfunction	1.017s
+ok  	example.edu/6cc545/cw1/internal/app	14.907s
+ok  	example.edu/6cc545/cw1/internal/config	1.017s
+ok  	example.edu/6cc545/cw1/internal/events	1.510s
+ok  	example.edu/6cc545/cw1/internal/httpapi	1.022s
+ok  	example.edu/6cc545/cw1/internal/ipc	2.946s
+ok  	example.edu/6cc545/cw1/internal/membership	1.015s
+ok  	example.edu/6cc545/cw1/internal/model	1.017s
+ok  	example.edu/6cc545/cw1/internal/rpcfiles	1.029s
+ok  	example.edu/6cc545/cw1/internal/security	1.061s
+ok  	example.edu/6cc545/cw1/internal/state	1.029s
+ok  	example.edu/6cc545/cw1/internal/storage	1.431s
+ok  	example.edu/6cc545/cw1/internal/syncstate	1.023s
+ok  	example.edu/6cc545/cw1/internal/transfer	1.223s
+
+$ go vet ./...
+(no findings)
+$ gofmt -l .
+(no files listed)

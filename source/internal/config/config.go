@@ -46,7 +46,27 @@ type Config struct {
 	JWTKeyFile, JWTIssuer, JWTAudience string
 	PeerHTTP, PeerHTTPAdvertise        string   // mutual-TLS peer listener and its URL
 	PeerAllow                          []string // enrolled peer identities
+
+	// Week 10: membership and reconciliation (secure mode with storage and
+	// the peer listener). Liveness uses local receive time only.
+	Heartbeat    time.Duration // announcement interval
+	MemberTTL    time.Duration // expiry after the last accepted announcement
+	SyncInterval time.Duration // periodic anti-entropy
+	SyncWorkers  int           // concurrent peer reconciliations
 }
+
+// Week 10 defaults: heartbeat 1 s and expiry 4 s detect a stopped peer in
+// about 4 to 5 s (one TTL plus up to one expiry tick); anti-entropy every 5 s
+// with 2 workers.
+const (
+	DefaultHeartbeat    = time.Second
+	DefaultMemberTTL    = 4 * time.Second
+	DefaultSyncInterval = 5 * time.Second
+	DefaultSyncWorkers  = 2
+)
+
+// Cluster reports whether membership and reconciliation run (Week 10).
+func (c Config) Cluster() bool { return c.Secure() && c.PeerHTTP != "" && c.Data != "" }
 
 // Parse is provided infrastructure; students implement Validate.
 // Week 8: values come from command-line flags, then environment variables,
@@ -99,6 +119,16 @@ func ParseEnv(args []string, out io.Writer, getenv func(string) string) (Config,
 	f.StringVar(&c.JWTAudience, "jwt-audience", env("JWT_AUDIENCE", "cw2-api"), "Week 9: expected audience (env JWT_AUDIENCE)")
 	f.StringVar(&c.PeerHTTP, "peer-http", env("PEER_HTTP_ADDR", ""), "Week 9: mutual-TLS peer listener (env PEER_HTTP_ADDR)")
 	f.StringVar(&c.PeerHTTPAdvertise, "peer-http-advertise", env("PEER_HTTP_ADVERTISE", ""), "Week 9: peer listener URL (env PEER_HTTP_ADVERTISE)")
+	durEnv := func(key string, def time.Duration) time.Duration {
+		if d, err := time.ParseDuration(getenv(key)); err == nil {
+			return d
+		}
+		return def
+	}
+	f.DurationVar(&c.Heartbeat, "heartbeat", durEnv("HEARTBEAT_INTERVAL", DefaultHeartbeat), "Week 10: membership announcement interval (env HEARTBEAT_INTERVAL)")
+	f.DurationVar(&c.MemberTTL, "member-ttl", durEnv("MEMBER_TTL", DefaultMemberTTL), "Week 10: membership expiry (env MEMBER_TTL)")
+	f.DurationVar(&c.SyncInterval, "sync-interval", durEnv("SYNC_INTERVAL", DefaultSyncInterval), "Week 10: anti-entropy interval (env SYNC_INTERVAL)")
+	f.IntVar(&c.SyncWorkers, "sync-workers", DefaultSyncWorkers, "Week 10: concurrent peer reconciliations (1..8)")
 	allow := env("PEER_ALLOWLIST", "")
 	f.StringVar(&allow, "peer-allowlist", allow, "Week 9: comma-separated enrolled peer IDs (env PEER_ALLOWLIST)")
 	seeds := env("PEER_SEEDS", "")
@@ -191,6 +221,9 @@ func (c Config) Validate() error {
 		return fmt.Errorf("invalid event buffer: %d (1..1024)", c.EventBuffer)
 	}
 	if err := c.validateDeployment(); err != nil {
+		return err
+	}
+	if err := c.validateCluster(); err != nil {
 		return err
 	}
 	if c.Data != "" {
@@ -383,6 +416,28 @@ func (c Config) validateSecure() error {
 	}
 	if len(c.Notify) > 0 {
 		return fmt.Errorf("-notify uses cleartext TCP and is disabled in secure mode; peers are notified over mutual TLS")
+	}
+	return nil
+}
+
+// validateCluster bounds the Week 10 timing settings. Zero values (a Config
+// built in code) take the defaults in the node.
+func (c Config) validateCluster() error {
+	hb, ttl, si, w := c.Heartbeat, c.MemberTTL, c.SyncInterval, c.SyncWorkers
+	if hb == 0 && ttl == 0 && si == 0 && w == 0 {
+		return nil
+	}
+	if hb < 50*time.Millisecond || hb > 10*time.Second {
+		return fmt.Errorf("invalid heartbeat %s (50ms..10s)", hb)
+	}
+	if ttl < 2*hb || ttl > time.Minute {
+		return fmt.Errorf("member TTL %s must be at least two heartbeats and at most 1m", ttl)
+	}
+	if si < 100*time.Millisecond || si > 5*time.Minute {
+		return fmt.Errorf("invalid sync interval %s (100ms..5m)", si)
+	}
+	if w < 1 || w > 8 {
+		return fmt.Errorf("invalid sync workers %d (1..8)", w)
 	}
 	return nil
 }

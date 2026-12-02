@@ -1,0 +1,89 @@
+#!/usr/bin/env bash
+# Final CW2 acceptance run (CW2-RT0, CW2-AT1..AT7) from ONE commit, on a
+# machine with the approved Go toolchain and Docker. Run from the submission
+# root. Writes evidence/final/acceptance-run.txt. Synthetic data only; new
+# credentials go to a private secrets/ folder that Git ignores; tokens stay in
+# a private temp folder and are never printed.
+set -uo pipefail
+cd "$(dirname "$0")/.."
+out=evidence/final/acceptance-run.txt
+mkdir -p evidence/final
+exec > >(tee "$out") 2>&1
+step() { printf '\n$ %s\n' "$*"; }
+C="docker compose -f compose.secure.yaml"
+echo "Date: $(date -u +%Y-%m-%dT%H:%M:%SZ)  Commit: $(git rev-parse HEAD)  Tag(s): $(git tag --points-at HEAD | tr '\n' ' ')"
+test -z "$(git status --porcelain)" && echo "working tree clean" || echo "WARNING: working tree has uncommitted changes"
+
+echo; echo "################ Go checks (CW2-RT0, AT1, AT2, AT4-AT7 package and node tests)"
+cd source
+step go version; go version
+step go env GOOS GOARCH CGO_ENABLED CC; go env GOOS GOARCH CGO_ENABLED CC | tr '\n' ' '; echo
+step go mod verify; go mod verify
+step go build ./...; go build ./... && echo ok
+step "go test ./... -count=1 -timeout 60s"; go test ./... -count=1 -timeout 60s 2>&1 | grep -E '^(ok|FAIL|---|panic)'
+step "go test -tags acceptance ./... -count=1 -timeout 60s"; go test -tags acceptance ./... -count=1 -timeout 60s 2>&1 | grep -E '^(ok|FAIL|---|panic)'
+step "go test -race -tags acceptance ./... -count=1 -timeout 120s"; go test -race -tags acceptance ./... -count=1 -timeout 120s 2>&1 | grep -E '^(ok|FAIL|---|panic|WARNING: DATA RACE)'
+step "go test -race ./internal/app -run 'Week0[6-9]|Week10' -count=1 -v"; go test -race ./internal/app -run 'Week0[6-9]|Week10' -count=1 -v 2>&1 | grep -E '^\s*(--- |ok|FAIL)'
+step "go vet ./..."; go vet ./... && echo "(no findings)"
+step "sh scripts/check-cw2.sh race"; sh scripts/check-cw2.sh race 2>&1 | grep -E '^(ok|FAIL)'
+cd ..
+
+echo; echo "################ CW2-AT3: Compose configurations"
+step docker compose version; docker compose version
+step "docker compose config --quiet   # cleartext lab profile"; docker compose config --quiet && echo valid
+if [ -e secrets ]; then echo "secrets/ exists: move it away (devcert never overwrites) and rerun"; exit 1; fi
+umask 077
+step "(cd source && go run ./cmd/devcert -out ../secrets)"; (cd source && go run ./cmd/devcert -out ../secrets); chmod 700 secrets
+tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+for r in reader writer; do (cd source && go run ./cmd/devtoken -key ../secrets/jwt.key -role $r -sub student -ttl 15m) > "$tmp/$r"; printf 'Authorization: Bearer %s\n' "$(cat "$tmp/$r")" > "$tmp/h$r"; done
+echo "(reader and writer tokens issued into a private temp folder; not printed)"
+step "$C config --quiet"; $C config --quiet && echo valid
+step "docker compose down; $C up --build -d"; docker compose down >/dev/null 2>&1; $C up --build -d
+healthy() { [ "$($C ps --format '{{.Health}}' | grep -c '^healthy$')" -eq "$1" ]; }
+wait_healthy() { for _ in $(seq 1 60); do healthy "$1" && { echo "ok: $1 healthy"; return 0; }; sleep 2; done; echo "FAILED: not healthy"; $C ps; return 1; }
+wait_healthy 3
+step "$C ps"; $C ps --format 'table {{.Service}}\t{{.State}}\t{{.Health}}\t{{.Ports}}'
+CA="--cacert secrets/ca.crt"; R="-H @$tmp/hreader"; W="-H @$tmp/hwriter"
+port() { case $1 in a) echo 8441;; b) echo 8442;; c) echo 8443;; esac; }
+mem() { curl -s $CA $R https://localhost:$(port $1)/v1/membership | python3 -c 'import json,sys; v=json.load(sys.stdin); print("node-'$1'", "incarnation", v["incarnation"], "members", [(m["id"], m["incarnation"]) for m in v["members"]])'; }
+syncv() { curl -s $CA $R https://localhost:$(port $1)/v1/sync | python3 -c 'import json,sys; v=json.load(sys.stdin); print("node-'$1'", [(f["name"], f["version"], f["writer_id"], f["sha256"][:12]) for f in v["files"]], "quarantine", len(v["quarantine"]))'; }
+put() { h=$( (sha256sum "$3" 2>/dev/null || shasum -a 256 "$3") | cut -c1-64); curl -s -o /dev/null -w "PUT $2 on node-$1 -> %{http_code}\n" $CA $W -X PUT -H "X-Content-SHA256: $h" --data-binary @"$3" https://localhost:$(port $1)/v1/files/$2; }
+sum() { curl -s $CA $R https://localhost:$(port $1)/v1/files/$2 | (sha256sum 2>/dev/null || shasum -a 256) | cut -c1-64; }
+
+echo; echo "################ CW2-AT4: security positive and negative"
+step "plaintext"; curl -s -i http://localhost:8441/healthz | head -1
+step "no token"; curl -s -o /dev/null -w '%{http_code}\n' $CA https://localhost:8441/v1/files
+printf 'final acceptance file\n' > "$tmp/f1"
+step "reader PUT (403)"; curl -s -o /dev/null -w '%{http_code}\n' $CA $R -X PUT -H "X-Content-SHA256: $( (sha256sum "$tmp/f1" 2>/dev/null || shasum -a 256 "$tmp/f1") | cut -c1-64)" --data-binary @"$tmp/f1" https://localhost:8441/v1/files/f1.txt
+step "peer listener from inside node-a without a client certificate (must fail)"; $C exec -T node-a /app/probe -url https://node-b:9444/v1/peer/hello -ca /run/secrets/ca.crt; echo "probe exit $?"
+
+echo; echo "################ CW2-AT5: membership"
+sleep 5; for x in a b c; do mem $x; done
+
+echo; echo "################ CW2-AT6: verified transfer and conflict decisions"
+step "upload on node-a"; put a f1.txt "$tmp/f1"; sleep 8
+for x in a b c; do echo "node-$x f1.txt $(sum $x f1.txt)"; done; echo "expected  $( (sha256sum "$tmp/f1" 2>/dev/null || shasum -a 256 "$tmp/f1") | cut -c1-64)"
+printf 'copy from node-b\n' > "$tmp/cb"; printf 'copy from node-c\n' > "$tmp/cc"
+step "concurrent writes of same.txt on node-b and node-c"; put b same.txt "$tmp/cb" & put c same.txt "$tmp/cc" & wait; sleep 12
+for x in a b c; do syncv $x; done
+step "again after two anti-entropy rounds (stable)"; sleep 10; for x in a b c; do syncv $x; done
+
+echo; echo "################ CW2-AT5/AT7: stop the seed, continue, restart with a new incarnation"
+step "$C stop node-a"; $C stop node-a; sleep 6
+for x in b c; do mem $x; done
+printf 'written while node-a is stopped\n' > "$tmp/f2"; put b f2.txt "$tmp/f2"; sleep 8
+echo "node-c f2.txt $(sum c f2.txt)"
+step "$C start node-a"; $C start node-a; wait_healthy 3; sleep 8
+for x in a b c; do mem $x; done
+echo "node-a f2.txt $(sum a f2.txt)"
+step "$C restart node-b (data kept, incarnation advances)"; $C restart node-b; wait_healthy 3; sleep 6; mem b; syncv b
+
+echo; echo "################ CW2-AT7: logs, partial files, clean stop"
+step "credential strings in logs"; $C logs --no-color | grep -c -E 'eyJ|Bearer|PRIVATE KEY'
+step "$C stop"; $C stop
+$C logs --no-color | grep -E 'shutdown completed|stopped cleanly' | tail -6
+GO_IMAGE=$(grep -E '^GO_IMAGE=' .env 2>/dev/null | cut -d= -f2); GO_IMAGE=${GO_IMAGE:-golang:1.27.3-bookworm}
+for v in data-a data-b data-c; do step "find (volume cw2-secure_$v) -name '.tmp-*'   # no partial files"
+  docker run --rm -v cw2-secure_$v:/d:ro "$GO_IMAGE" sh -c 'find /d -name ".tmp-*"; ls /d/files /d/state'; done
+step "$C down   (volumes kept; down -v deletes them)"; $C down
+echo "Delete secrets/ after the lab. It must never be committed or archived."

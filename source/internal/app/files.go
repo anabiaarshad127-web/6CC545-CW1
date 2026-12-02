@@ -21,6 +21,7 @@ import (
 	"example.edu/6cc545/cw1/internal/model"
 	"example.edu/6cc545/cw1/internal/state"
 	"example.edu/6cc545/cw1/internal/storage"
+	"example.edu/6cc545/cw1/internal/syncstate"
 )
 
 type fileService struct {
@@ -30,6 +31,10 @@ type fileService struct {
 	hub     *eventHub
 
 	catMu sync.Mutex // serialises Snapshot + Replace so catalogue updates cannot arrive out of order
+
+	// book (Week 10, cluster mode) versions every commit under the per-name
+	// ownership rule shared with remote installs. Nil outside cluster mode.
+	book *versionBook
 }
 
 func newFileService(dataDir string, maxBytes int64, catalog *state.Catalog, hub *eventHub) (*fileService, error) {
@@ -66,7 +71,22 @@ func (f *fileService) refreshCatalog() error {
 // commit: the stored file exists whatever happens to the notification.
 func (f *fileService) commit(ctx context.Context, name string, r io.Reader, size int64, sha string) (storage.Metadata, bool, events.Delivery, error) {
 	_, existed := f.store.Get(name)
-	m, err := f.store.Put(ctx, name, r, size, sha)
+	put := func() (storage.Metadata, error) { return f.store.Put(ctx, name, r, size, sha) }
+	var m storage.Metadata
+	var err error
+	if f.book != nil {
+		var v syncstate.Versioned
+		v, err = f.book.localCommit(ctx, name, put)
+		m = v.Metadata
+		if err != nil && m.Name != "" {
+			// bytes committed, version record not persisted: reported, and
+			// the restart rule gives the file a fresh local version
+			_ = f.refreshCatalog()
+			return m, !existed, events.Delivery{}, err
+		}
+	} else {
+		m, err = put()
+	}
 	if err != nil {
 		return storage.Metadata{}, false, events.Delivery{}, err
 	}

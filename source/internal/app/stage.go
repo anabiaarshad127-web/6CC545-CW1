@@ -134,6 +134,20 @@ func wire(ctx context.Context, c config.Config, mux *http.ServeMux) (*wired, err
 		mux.HandleFunc("/v1/files", filesWithRegistration(catalog, hub))
 	}
 
+	// Week 10: membership and reconciliation (secure mode with storage and
+	// the peer listener). State is restored and the incarnation advanced
+	// here, before any listener opens.
+	var cl *cluster
+	if kit != nil && c.Cluster() && files != nil {
+		var err error
+		cl, err = newCluster(c, kit, files, hub, peers, logger)
+		if err != nil {
+			hub.close()
+			return nil, fmt.Errorf("cluster state: %w", err)
+		}
+		cl.routes(mux)
+	}
+
 	serviceCtx, cancel := context.WithCancel(ctx)
 	var wg sync.WaitGroup
 	var closers []io.Closer
@@ -170,6 +184,9 @@ func wire(ctx context.Context, c config.Config, mux *http.ServeMux) (*wired, err
 		wg.Add(1)
 		go func(seed string) {
 			defer wg.Done()
+			if cl != nil {
+				return // Week 10: seeds are first contacts of the announcer
+			}
 			if kit != nil {
 				discoverPeerSeed(serviceCtx, kit, seed, peers, hub, logger)
 				return
@@ -279,12 +296,15 @@ func wire(ctx context.Context, c config.Config, mux *http.ServeMux) (*wired, err
 	}
 
 	if kit != nil && c.PeerListener() {
-		closer, err := servePeer(serviceCtx, &wg, c.PeerHTTP, kit.peerTLS, kit.peerMux(c, files, hub), c.Timeout, logger)
+		closer, err := servePeer(serviceCtx, &wg, c.PeerHTTP, kit.peerTLS, kit.peerMux(c, files, hub, cl), c.Timeout, logger)
 		if err != nil {
 			cleanup()
 			return nil, err
 		}
 		closers = append(closers, closer)
+	}
+	if cl != nil {
+		cl.start(serviceCtx, &wg)
 	}
 
 	return &wired{stop: cleanup, kit: kit}, nil

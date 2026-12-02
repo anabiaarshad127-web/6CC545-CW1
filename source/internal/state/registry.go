@@ -115,3 +115,16 @@ func (s *Registry) DiscoveredPeer(id, grpcAddress, peerAddress string) error {
 	s.peers[id] = p
 	return nil
 }
+
+// SetStatus marks a registered peer online or offline (Week 10 membership).
+func (s *Registry) SetStatus(id, status string) {
+	if status != "online" && status != "offline" {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if p, ok := s.peers[id]; ok {
+		p.Status = status
+		s.peers[id] = p
+	}
+}

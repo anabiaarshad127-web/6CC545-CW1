@@ -173,6 +173,31 @@ func (k *secureKit) closeIdle() {
 	k.hello.CloseIdleConnections()
 }
 
+// tokenTransport adds this node's bearer token to each request. It wraps a
+// transport that only completes a handshake with the expected identity, so
+// the header is written only after that identity is proven.
+type tokenTransport struct {
+	base  http.RoundTripper
+	token func() (string, error)
+}
+
+func (t tokenTransport) RoundTrip(r *http.Request) (*http.Response, error) {
+	tok, err := t.token()
+	if err != nil {
+		return nil, err
+	}
+	r = r.Clone(r.Context())
+	r.Header.Set("Authorization", "Bearer "+tok)
+	return t.base.RoundTrip(r)
+}
+
+// transferClient is the client given to transfer.Fetch for peer id: mutual
+// TLS to that identity only, token attached, no client-wide timeout (Fetch
+// derives its own deadline from the context).
+func (k *secureKit) transferClient(id string) *http.Client {
+	return &http.Client{Transport: tokenTransport{base: k.clientFor(id).Transport, token: k.peerToken}}
+}
+
 // peerRequest sends an authenticated request to the peer listener of id.
 func (k *secureKit) peerRequest(ctx context.Context, id, method, rawURL string, body io.Reader) (*http.Response, error) {
 	if !k.allowed(id) {
@@ -265,7 +290,7 @@ type helloResponse struct {
 }
 
 // peerMux builds the routes of the peer HTTPS listener.
-func (k *secureKit) peerMux(c config.Config, files *fileService, hub *eventHub) *http.ServeMux {
+func (k *secureKit) peerMux(c config.Config, files *fileService, hub *eventHub, cl *cluster) *http.ServeMux {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) { httpapi.ErrorJSON(w, http.StatusNotFound, "not_found") })
 	// hello is answered before the caller has sent any token: the caller does
@@ -287,7 +312,11 @@ func (k *secureKit) peerMux(c config.Config, files *fileService, hub *eventHub) 
 			httpapi.ErrorJSON(w, http.StatusForbidden, "origin_mismatch")
 			return
 		}
-		httpapi.WriteJSON(w, http.StatusAccepted, map[string]bool{"accepted": hub.inbound(e)})
+		accepted := hub.inbound(e)
+		if accepted && cl != nil {
+			cl.enqueue(e.Origin) // event-triggered reconciliation
+		}
+		httpapi.WriteJSON(w, http.StatusAccepted, map[string]bool{"accepted": accepted})
 	})))
 	if files != nil {
 		// Verified file transfer (used by Week 10 reconciliation). There is
@@ -297,6 +326,11 @@ func (k *secureKit) peerMux(c config.Config, files *fileService, hub *eventHub) 
 		}))
 		mux.Handle("GET /v1/peer/files/{name}", download)
 		mux.Handle("HEAD /v1/peer/files/{name}", download)
+	}
+	if cl != nil {
+		// Week 10: authenticated gossip and the versioned catalogue.
+		mux.Handle("POST /v1/peer/announce", k.peerAuth(http.HandlerFunc(cl.handleAnnounce)))
+		mux.Handle("GET /v1/peer/catalog", k.peerAuth(http.HandlerFunc(cl.handleCatalog)))
 	}
 	return mux
 }
@@ -327,7 +361,7 @@ func (k *secureKit) notifyOverTLS(peers *state.Registry) func(context.Context, e
 		}
 		var errs []error
 		for _, p := range peers.Snapshot() {
-			if p.HTTPAddress == "" || !k.allowed(p.ID) {
+			if p.HTTPAddress == "" || p.Status == "offline" || !k.allowed(p.ID) {
 				continue
 			}
 			resp, err := k.peerRequest(ctx, p.ID, http.MethodPost, "https://"+p.HTTPAddress+"/v1/peer/events", strings.NewReader(string(body)))
