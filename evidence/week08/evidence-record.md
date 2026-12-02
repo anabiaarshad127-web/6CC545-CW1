@@ -5,7 +5,7 @@ Week and task: Week 8, Tasks 8.1 to 8.8 (CW2-AT3; restart and shutdown support C
 Immutable tag and full commit hash: `week08` (hash: `git rev-parse week08`)
 Date/time and timezone: 2026-12-02, Asia/Karachi (UTC+05:00)
 OS, architecture, go version, CGO_ENABLED, C compiler: linux/amd64, go1.24.7, CGO_ENABLED=1, gcc 13.3.0 (build machine)
-Docker/Compose versions and image digest where relevant: Docker Compose v2 CLI on the build machine, no Docker daemon (see "Not run"). Image digest to be recorded by `scripts/week08-compose-check.sh`.
+Docker/Compose versions and image digest where relevant: Container runs: Docker Engine 29.9.3, Compose v5.7.1, with locally built base images because Docker Hub was unreachable (`evidence/final/container-environment.md`).
 
 ## Component and configuration boundary (Tasks 8.1, 8.2)
 
@@ -29,7 +29,7 @@ CW2-AT3: a valid Compose configuration and three distinct real nodes with their 
 - Setup probe: `deploycheck` answered `{"assessment_ready":false,"mode":"deployment-scaffold-only",…}`. This is plumbing evidence only.
 - Real node (`local-three-nodes.txt`): three processes configured only by environment variables; `probe` exited 0 for each and each `/healthz` reported its own ID. node-c started 3 s late: node-b logged `seed not reachable yet; will retry` and then `seed registered … attempt 5`. Each node listed its seed in `/v1/peers`. node-a read node-b's catalogue over gRPC. A file written to node-a (`f5415303…97c0`) was absent from node-b's catalogue and folder. After SIGTERM node-b logged `stopped cleanly`; node-a's `/healthz` stayed 200 and `/v1/remote-files?peer_id=node-b` failed with 503 `remote_unavailable` in about 1 ms; after node-b restarted the same call worked. A simulated crash file `.tmp-crash01` was removed when node-a restarted, and the catalogue was rebuilt with the same hash. All three nodes logged `stopped cleanly`.
 
-Pass / fail / not run: pass for the Go suites, `compose config` and the process run. Not run: the container build and the three-container run, because the build machine has no Docker daemon. `scripts/week08-compose-check.sh` runs the probe, `docker build --target test`, the real three-node deployment, a remote call by service name, isolation, stop and start, restart persistence and `down`/`up`, and writes `compose-run.txt` on a machine with Docker.
+Pass / fail / not run: pass for the Go suites, `compose config`, the process run and the container run. `scripts/week08-compose-check.sh` (`compose-run.txt`, run later on the final commit) showed: `deploycheck` healthy on all three; the image `test` target (race detector inside the build image) passed; three real nodes healthy with their own IDs; node-a registered node-b by service name and listed its catalogue over gRPC; a file on node-a was absent from node-b; with node-b stopped node-a stayed 200 and the remote call failed with `remote_unavailable` in 3 ms; after `restart` and after `down`/`up` node-a still listed the file from its volume.
 
 ## Interpretation and limits
 
@@ -44,7 +44,7 @@ The deployment mode is triggered by a non-loopback listener and then requires a 
 
 ## Build environment
 
-Recorded on a Linux build machine with Go 1.24.7 and gcc; the approved Go 1.27 toolchain and the Docker daemon were not available there. The repository's `go.mod` and `go.sum` were not changed. I will run the Go commands and `scripts/week08-compose-check.sh` with the approved toolchain and Docker before submission.
+Process run and Go suites recorded with Go 1.24.7 and gcc. The container run used Go 1.26.8 inside the locally built image (see `evidence/final/container-environment.md`). The repository's `go.mod` and `go.sum` were not changed.
 
 ## AI/source acknowledgement
 

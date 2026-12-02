@@ -5,7 +5,7 @@ Week and task: Week 9, Tasks 9.1 to 9.9 (CW2-AT4; startup and shutdown support C
 Immutable tag and full commit hash: `week09` (hash: `git rev-parse week09`)
 Date/time and timezone: 2026-12-02, Asia/Karachi (UTC+05:00)
 OS, architecture, go version, CGO_ENABLED, C compiler: linux/amd64, go1.24.7, CGO_ENABLED=1, gcc 13.3.0 (build machine)
-Docker/Compose versions and image digest where relevant: Docker Compose v2 CLI, no Docker daemon on the build machine (see "Not run").
+Docker/Compose versions and image digest where relevant: Container runs: Docker Engine 29.9.3, Compose v5.7.1, with locally built base images because Docker Hub was unreachable (`evidence/final/container-environment.md`).
 
 ## Threats and roles (Task 9.1)
 
@@ -39,7 +39,7 @@ CW2-AT4: verified TLS 1.3 on every network path of the secure profile; JWT valid
   - Real peer endpoint: no client certificate, curl exit 55 (handshake refused); a node-b certificate from another CA, exit 56; enrolled certificate without a token, 401; student token, 403 `token_subject_mismatch`; a token with subject node-b, 200 with the content and its hash.
   - `grep -c "eyJ|Bearer|PRIVATE KEY"` over the three logs: 0, 0, 0. SIGTERM: all three `stopped cleanly`.
 
-Pass / fail / not run: pass for the Go suites, the process run and `compose config`. Not run: the secure container build and run, because the build machine has no Docker daemon. `scripts/week09-security-check.sh` creates credentials, renders and starts `compose.secure.yaml`, repeats the client checks by service name, probes a peer listener from inside a container without a client certificate, checks the logs and stops the stack, writing `compose-secure-run.txt`.
+Pass / fail / not run: pass for the Go suites, the process run, `compose config` and the container run. `scripts/week09-security-check.sh` (`compose-secure-run.txt`, run later on the final commit) showed: three secure containers healthy through `probe -ca`; plaintext 400; no lab CA curl exit 60; no token 401 with `WWW-Authenticate`; reader `PUT` 403; writer `PUT` 201; every node listing the other two by service name; node-c reading node-a's catalogue over gRPC with mutual TLS; node-b receiving node-a's event; a probe from inside node-a to node-b's peer listener without a client certificate refused with `tls: certificate required`; peer ports not reachable from the host; no credential strings in the logs; clean stop. The first attempt failed closed because the script had set `umask 077` before `devcert`, so the non-root containers could not read their secrets; the script was fixed.
 
 ## Interpretation and limits
 
@@ -54,7 +54,7 @@ Peer identity is the URI SAN `spiffe://cw2.local/<id>` from a verified chain, ch
 
 ## Build environment
 
-Go 1.24.7 with gcc on the build machine; the approved Go 1.27 toolchain and Docker were not available there. `go.mod` gained only `github.com/golang-jwt/jwt/v5 v5.3.1` as `DEPENDENCIES_CW2.md` instructs. I will rerun the Go commands and `scripts/week09-security-check.sh` with the approved toolchain and Docker before submission.
+Go 1.24.7 with gcc for the process run; the container run used Go 1.26.8 (see `evidence/final/container-environment.md`). `go.mod` gained only `github.com/golang-jwt/jwt/v5 v5.3.1` as `DEPENDENCIES_CW2.md` instructs. I will rerun the Go commands and `scripts/week09-security-check.sh` with the approved toolchain and Docker before submission.
 
 ## AI/source acknowledgement
 

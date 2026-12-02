@@ -42,7 +42,7 @@ Results in this document reflect the commands executed during this verification 
 
 #  CW2 — Test Results (final)
 
-Environment: Linux amd64, Go 1.24.7, gcc 13.3.0 (CGO_ENABLED=1). The approved Go 1.27 toolchain and Docker were not available on this machine; `scripts/final-acceptance.sh` repeats everything with them.
+Environment: Linux amd64, gcc 13.3 (CGO_ENABLED=1). Go 1.24.7 for the table below; the final run `evidence/final/acceptance-run.txt` repeats every suite with Go 1.26.8 and the committed go.mod, then the three-container checks (Docker 29.9.3, Compose v5.7.1, locally built base images: see `evidence/final/container-environment.md`). All passed.
 Commit: tag `final-cw2`.
 
 | Command (from `source/`) | Result |

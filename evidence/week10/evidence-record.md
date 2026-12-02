@@ -5,7 +5,7 @@ Week and task: Week 10, Tasks 10.1 to 10.8 (CW2-AT5, CW2-AT6, CW2-AT7); the fina
 Immutable tag and full commit hash: `week10` (hash: `git rev-parse week10`)
 Date/time and timezone: 2026-12-02, Asia/Karachi (UTC+05:00)
 OS, architecture, go version, CGO_ENABLED, C compiler: linux/amd64, go1.24.7, CGO_ENABLED=1, gcc 13.3.0 (build machine)
-Docker/Compose versions and image digest where relevant: Docker Compose v2 CLI, no Docker daemon on the build machine (see "Not run").
+Docker/Compose versions and image digest where relevant: Container runs: Docker Engine 29.9.3, Compose v5.7.1, with locally built base images because Docker Hub was unreachable (`evidence/final/container-environment.md`).
 
 ## Contracts (Task 10.1)
 
@@ -30,7 +30,7 @@ From `source/`: smoke, the supplied membership, transfer and syncstate acceptanc
   - restart rules: an unchanged file keeps its version, a file changed while stopped gets a new local version.
 - Live run (`local-three-nodes-cluster.txt`): every node listed the other two, each join logged as a direct authenticated announcement; `f1.txt` (`a9fdb3c6…379d`) had the same SHA-256 on all three nodes and record (1, node-a); node-a stopped, node-b and node-c expired it and node-c received `f2.txt` from node-b; `node.json` went from incarnation 1 to 2 across the restart, node-b and node-c listed node-a with incarnation 2, and node-a fetched `f2.txt`. An old announcement (incarnation 1, sequence 1) got 409 and the replay counter rose to 1; node-b's certificate claiming node-c got 403; the peer catalogue refused a client without a certificate (curl exit 56) and a token for another subject (403). Concurrent writes of `same.txt` on node-b and node-c converged on all three to node-c's copy at version 3 (equal versions, larger writer ID), and stayed so after two more rounds with unchanged counters. 20 parallel uploads then SIGTERM to all three: shutdown completed in about 1.1 s on each, no `.tmp-` files, no credential strings in logs.
 
-Pass / fail / not run: pass for the Go suites and the process run. Not run here: the three-container run, because there is no Docker daemon on the build machine. `scripts/final-acceptance.sh` performs it (membership, transfer, conflicts, stopping and starting the seed, restarting a node, logs, temporary files, clean stop).
+Pass / fail / not run: pass for the Go suites, the process run and the container run in `evidence/final/acceptance-run.txt` (membership by service name, identical SHA-256 on three containers, a stable conflict decision, stopping and starting the seed with incarnation 2, a restarted node-b keeping its data, no `.tmp-` files in any volume, clean stop in about 1.1 s).
 
 ## Interpretation and limits
 
@@ -46,7 +46,7 @@ Version metadata travels in a JSON catalogue on the mutual-TLS peer listener, no
 
 ## Build environment
 
-Go 1.24.7 with gcc; the approved Go 1.27 toolchain and Docker were not available. `go.mod` unchanged this week.
+Go 1.24.7 with gcc for the process run; the final checks used Go 1.26.8 and Docker (see `evidence/final/container-environment.md`). `go.mod` unchanged this week.
 
 ## AI/source acknowledgement
 
