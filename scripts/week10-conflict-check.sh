@@ -23,7 +23,7 @@ exec > >(tee "$out") 2>&1
 step() { printf '\n$ %s\n' "$*"; }
 C="docker compose -p cw2-conflict -f compose.secure.yaml"
 echo "Date: $(date -u +%Y-%m-%dT%H:%M:%SZ)  Commit: $(git rev-parse HEAD)"
-test -z "$(git status --porcelain)" && echo "working tree clean" || echo "WARNING: working tree has uncommitted changes"
+test -z "$(git status --porcelain -- . ':(exclude)evidence')" && echo "working tree clean outside evidence/ (the transcripts being written)" || { echo "WARNING: uncommitted changes outside evidence/:"; git status --porcelain -- . ':(exclude)evidence'; }
 step "go env GOVERSION"; (cd source && go env GOVERSION)
 step "docker compose version"; docker compose version
 if [ ! -e secrets ]; then

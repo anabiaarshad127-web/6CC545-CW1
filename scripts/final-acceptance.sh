@@ -12,7 +12,7 @@ exec > >(tee "$out") 2>&1
 step() { printf '\n$ %s\n' "$*"; }
 C="docker compose -f compose.secure.yaml"
 echo "Date: $(date -u +%Y-%m-%dT%H:%M:%SZ)  Commit: $(git rev-parse HEAD)  Tag(s): $(git tag --points-at HEAD | tr '\n' ' ')"
-test -z "$(git status --porcelain)" && echo "working tree clean" || echo "WARNING: working tree has uncommitted changes"
+test -z "$(git status --porcelain -- . ':(exclude)evidence')" && echo "working tree clean outside evidence/ (the transcripts being written)" || { echo "WARNING: uncommitted changes outside evidence/:"; git status --porcelain -- . ':(exclude)evidence'; }
 
 echo; echo "################ Go checks (CW2-RT0, AT1, AT2, AT4-AT7 package and node tests)"
 cd source
