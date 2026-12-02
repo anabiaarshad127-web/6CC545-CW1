@@ -1,0 +1,103 @@
+# Commit under test: 6d3e5ae382e7570b9e66b421eecd6d93e47c58b9 (working tree of the checkpoint)
+$ go version
+go version go1.24.7 linux/amd64
+$ go env GOOS GOARCH CGO_ENABLED CC
+linux amd64 1 gcc 
+$ cc --version | head -1
+cc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+$ go mod verify
+all modules verified
+
+$ go build ./...
+ok
+
+$ go test ./... -count=1 -timeout 60s
+?   	example.edu/6cc545/cw1/api/files/v1	[no test files]
+?   	example.edu/6cc545/cw1/cmd/deploycheck	[no test files]
+ok  	example.edu/6cc545/cw1/cmd/devcert	0.010s
+?   	example.edu/6cc545/cw1/cmd/devtoken	[no test files]
+?   	example.edu/6cc545/cw1/cmd/eventdemo	[no test files]
+?   	example.edu/6cc545/cw1/cmd/ipcclient	[no test files]
+?   	example.edu/6cc545/cw1/cmd/node	[no test files]
+?   	example.edu/6cc545/cw1/cmd/probe	[no test files]
+?   	example.edu/6cc545/cw1/cmd/request	[no test files]
+ok  	example.edu/6cc545/cw1/examples/firstfunction	0.002s
+?   	example.edu/6cc545/cw1/examples/jsonmodel	[no test files]
+ok  	example.edu/6cc545/cw1/internal/app	13.037s
+ok  	example.edu/6cc545/cw1/internal/config	0.003s
+ok  	example.edu/6cc545/cw1/internal/events	0.483s
+ok  	example.edu/6cc545/cw1/internal/httpapi	0.009s
+ok  	example.edu/6cc545/cw1/internal/ipc	1.931s
+ok  	example.edu/6cc545/cw1/internal/membership	0.005s
+ok  	example.edu/6cc545/cw1/internal/model	0.003s
+ok  	example.edu/6cc545/cw1/internal/rpcfiles	0.007s
+ok  	example.edu/6cc545/cw1/internal/security	0.004s
+ok  	example.edu/6cc545/cw1/internal/state	0.005s
+ok  	example.edu/6cc545/cw1/internal/storage	0.240s
+ok  	example.edu/6cc545/cw1/internal/syncstate	0.003s
+?   	example.edu/6cc545/cw1/internal/testpki	[no test files]
+ok  	example.edu/6cc545/cw1/internal/transfer	0.171s
+
+$ go test -tags acceptance ./... -count=1 -timeout 60s
+ok  	example.edu/6cc545/cw1/cmd/devcert	0.008s
+ok  	example.edu/6cc545/cw1/examples/firstfunction	0.002s
+ok  	example.edu/6cc545/cw1/internal/app	12.128s
+ok  	example.edu/6cc545/cw1/internal/config	0.005s
+ok  	example.edu/6cc545/cw1/internal/events	0.462s
+ok  	example.edu/6cc545/cw1/internal/httpapi	0.008s
+ok  	example.edu/6cc545/cw1/internal/ipc	1.922s
+ok  	example.edu/6cc545/cw1/internal/membership	0.003s
+ok  	example.edu/6cc545/cw1/internal/model	0.003s
+ok  	example.edu/6cc545/cw1/internal/rpcfiles	0.007s
+ok  	example.edu/6cc545/cw1/internal/security	0.019s
+ok  	example.edu/6cc545/cw1/internal/state	0.004s
+ok  	example.edu/6cc545/cw1/internal/storage	0.258s
+ok  	example.edu/6cc545/cw1/internal/syncstate	0.003s
+ok  	example.edu/6cc545/cw1/internal/transfer	0.174s
+
+$ go test -race ./... -count=1 -timeout 120s
+ok  	example.edu/6cc545/cw1/cmd/devcert	1.025s
+ok  	example.edu/6cc545/cw1/examples/firstfunction	1.011s
+ok  	example.edu/6cc545/cw1/internal/app	14.859s
+ok  	example.edu/6cc545/cw1/internal/config	1.020s
+ok  	example.edu/6cc545/cw1/internal/events	1.669s
+ok  	example.edu/6cc545/cw1/internal/httpapi	1.022s
+ok  	example.edu/6cc545/cw1/internal/ipc	2.950s
+ok  	example.edu/6cc545/cw1/internal/membership	1.017s
+ok  	example.edu/6cc545/cw1/internal/model	1.021s
+ok  	example.edu/6cc545/cw1/internal/rpcfiles	1.026s
+ok  	example.edu/6cc545/cw1/internal/security	1.013s
+ok  	example.edu/6cc545/cw1/internal/state	1.018s
+ok  	example.edu/6cc545/cw1/internal/storage	1.463s
+ok  	example.edu/6cc545/cw1/internal/syncstate	1.021s
+ok  	example.edu/6cc545/cw1/internal/transfer	1.206s
+
+$ go test -race -tags acceptance ./... -count=1 -timeout 120s
+ok  	example.edu/6cc545/cw1/cmd/devcert	1.035s
+ok  	example.edu/6cc545/cw1/examples/firstfunction	1.020s
+ok  	example.edu/6cc545/cw1/internal/app	15.060s
+ok  	example.edu/6cc545/cw1/internal/config	1.022s
+ok  	example.edu/6cc545/cw1/internal/events	1.654s
+ok  	example.edu/6cc545/cw1/internal/httpapi	1.019s
+ok  	example.edu/6cc545/cw1/internal/ipc	2.954s
+ok  	example.edu/6cc545/cw1/internal/membership	1.015s
+ok  	example.edu/6cc545/cw1/internal/model	1.013s
+ok  	example.edu/6cc545/cw1/internal/rpcfiles	1.031s
+ok  	example.edu/6cc545/cw1/internal/security	1.050s
+ok  	example.edu/6cc545/cw1/internal/state	1.020s
+ok  	example.edu/6cc545/cw1/internal/storage	1.477s
+ok  	example.edu/6cc545/cw1/internal/syncstate	1.021s
+ok  	example.edu/6cc545/cw1/internal/transfer	1.223s
+
+$ go test -race -tags acceptance ./... -count=1 -timeout 120s -v | grep -c -- "--- PASS"
+146
+$ ... | grep -c -- "--- FAIL"
+0
+
+$ go vet ./...
+(no findings)
+$ gofmt -l .
+(no files listed)
+
+$ git ls-files | grep -E "\.(key|pem)$|secrets/|\.env$"   # no key material tracked
+(none)

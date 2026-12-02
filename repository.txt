@@ -1,1 +1,3 @@
-
+Private repository: <add the private repository URL here>
+Final commit: tag final-cw2, commit <add the hash shown by: git rev-parse final-cw2>
+Weekly checkpoint tags: week06, week07, week08, week09, week10 (CW1: final-cw1, unchanged)

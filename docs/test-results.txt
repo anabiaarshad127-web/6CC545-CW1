@@ -37,3 +37,23 @@ These results cover the Go build, automated tests, race detection and `go vet` c
 The output recorded here does not establish that the complete two-node integration workflow has passed. That workflow must be checked separately.
 
 Results in this document reflect the commands executed during this verification session. Repeat the checks if the source code changes.
+
+---
+
+#  CW2 — Test Results (final)
+
+Environment: Linux amd64, Go 1.24.7, gcc 13.3.0 (CGO_ENABLED=1). The approved Go 1.27 toolchain and Docker were not available on this machine; `scripts/final-acceptance.sh` repeats everything with them.
+Commit: tag `final-cw2`.
+
+| Command (from `source/`) | Result |
+|---|---|
+| `go mod verify` | all modules verified |
+| `go build ./...` | ok |
+| `go test ./... -count=1 -timeout 60s` | all packages ok |
+| `go test -tags acceptance ./... -count=1 -timeout 60s` | all packages ok |
+| `go test -race ./... -count=1 -timeout 120s` | all packages ok, no race reported |
+| `go test -race -tags acceptance ./... -count=1 -timeout 120s` | all packages ok, 146 tests passed, 0 failed |
+| `go vet ./...` | no findings |
+| `gofmt -l .` | no files |
+
+Full output: `evidence/final/go-checks.txt`. Per-requirement summary: `docs/acceptance-matrix.md`.
