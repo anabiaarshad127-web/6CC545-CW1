@@ -51,3 +51,12 @@ Process run and Go suites recorded with Go 1.24.7 and gcc. The container run use
 Supplied Week 8 pack (`Dockerfile`, `compose.yaml`, `.dockerignore`, `.env.example`, `GITIGNORE_APPEND.txt`, `cmd/deploycheck`, `cmd/probe`, `recovery_contract_test.go`); Docker Compose networking and health check documentation; Go `os/signal`. I received partial support from AI with this week's work and checked the code and results myself.
 
 No tokens, passwords, real personal data or private keys are in this record.
+
+## Rerun after review (commit c3d693e, Go 1.25.1 build image)
+
+`compose-run.txt` was recorded again with `scripts/week08-compose-check.sh`.
+- Three containers ran the real node (`APP_PACKAGE=./cmd/node`), all healthy. Each had its service name as a network alias and its own volume: `cw2-lab_data-a`, `-b` and `-c` mounted on `/data`.
+- node-a reached node-b over gRPC by service name (`node-b:9090`).
+- With node-b stopped, node-a stayed healthy and returned `remote_unavailable`.
+- After all three containers were stopped and started, `w8.txt` on node-a kept SHA-256 `f5415303…97c0`. It was still there after `down` and `up`.
+- The `test` target (`go test -race ./...`) passed inside the build image.

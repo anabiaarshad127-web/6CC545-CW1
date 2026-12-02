@@ -61,3 +61,27 @@ Go 1.24.7 with gcc for the process run; the container run used Go 1.26.8 (see `e
 Supplied Week 9 pack (`internal/security` contracts and tests, `cmd/devcert`, `cmd/devtoken`, `compose.secure.yaml`, `DEPENDENCIES_CW2.md`); Go `crypto/tls` and `crypto/x509` documentation; gRPC-Go credentials and interceptor documentation; RFC 6750 (bearer tokens), RFC 7519 (JWT), RFC 8446 (TLS 1.3); OWASP JWT guidance. I received partial support from AI with this week's work and checked the code and results myself.
 
 No tokens, passwords, real personal data or private keys are in this record or the evidence files.
+
+## Rerun after review (commit c3d693e, Go 1.25.1)
+
+`compose-secure-run.txt` was recorded again with the extended `scripts/week09-security-check.sh` on the three secure containers.
+
+Authorised communication:
+- Every node listed the other two as peers.
+- node-c read node-a's catalogue over gRPC with mutual TLS.
+- node-b received node-a's event on its peer listener.
+- node-a's certificate and token got 200 on node-b's peer listener.
+
+Requests that were rejected:
+- A request with no token got 401, and a reader's upload got 403.
+- These tokens all got 401: signed with another key, expired, for another audience, from another issuer, malformed, and Basic instead of Bearer.
+- Certificate validation:
+  - curl without the lab CA exited with 60.
+  - A rogue CA was refused.
+  - A wrong host name exited with 60.
+  - TLS 1.2 was refused.
+- On the peer listener:
+  - no client certificate, or a certificate from another CA: handshake refused;
+  - node-a's certificate with a token for node-c: 403 `token_subject_mismatch`;
+  - a forged token: 401.
+- The logs contained 0 credential strings.

@@ -1,4 +1,4 @@
-Date: 2026-12-02T20:56:02Z  Commit: 25d8332128bca57d5e6cbf63847ccd60dc3a592d
+Date: 2026-12-02T21:09:17Z  Commit: c3d693e253e9cd345b35fa11049d1ebec42ac02d
 
 $ docker compose version
 Docker Compose version v5.7.1
@@ -10,19 +10,19 @@ $ (cd source && go run ./cmd/devcert -out ../secrets)
 Created closed-lab certificates for node-a, node-b, node-c and JWT key. Keep the parent directory private; never commit it.
 
 $ ls -ld secrets; ls -l secrets
-drwx------ 5 root root 4096 Dec  3 01:56 secrets
+drwx------ 5 root root 4096 Dec  3 02:09 secrets
 total 24
--rw-r--r-- 1 root root  583 Dec  3 01:56 ca.crt
--rw------- 1 root root  227 Dec  3 01:56 ca.key
--rw-r--r-- 1 root root   32 Dec  3 01:56 jwt.key
-drwxr-xr-x 2 root root 4096 Dec  3 01:56 node-a
-drwxr-xr-x 2 root root 4096 Dec  3 01:56 node-b
-drwxr-xr-x 2 root root 4096 Dec  3 01:56 node-c
+-rw-r--r-- 1 root root  583 Dec  3 02:09 ca.crt
+-rw------- 1 root root  227 Dec  3 02:09 ca.key
+-rw-r--r-- 1 root root   32 Dec  3 02:09 jwt.key
+drwxr-xr-x 2 root root 4096 Dec  3 02:09 node-a
+drwxr-xr-x 2 root root 4096 Dec  3 02:09 node-b
+drwxr-xr-x 2 root root 4096 Dec  3 02:09 node-c
 
 $ openssl x509 -in secrets/node-a/server.crt -noout -subject -dates -ext subjectAltName,extendedKeyUsage
 subject=CN = node-a
-notBefore=Dec  2 20:55:02 2026 GMT
-notAfter=Dec  4 20:56:02 2026 GMT
+notBefore=Dec  2 21:08:17 2026 GMT
+notAfter=Dec  4 21:09:17 2026 GMT
 X509v3 Extended Key Usage: 
     TLS Web Server Authentication, TLS Web Client Authentication
 X509v3 Subject Alternative Name: 
@@ -42,18 +42,19 @@ compose.secure.yaml valid
       1   SECURITY_MODE: required
 
 $ docker compose -f compose.secure.yaml up --build -d
- Image cw2-secure-node-a Building 
  Image cw2-secure-node-b Building 
  Image cw2-secure-node-c Building 
+ Image cw2-secure-node-a Building 
 #1 [internal] load local bake definitions
 #1 reading from stdin 1.78kB done
 #1 DONE 0.0s
 
-#2 [node-a internal] load build definition from Dockerfile
+#2 [node-c internal] load build definition from Dockerfile
+#2 transferring dockerfile: 30B
 #2 transferring dockerfile: 1.21kB done
 #2 DONE 0.0s
 
-#3 [node-a internal] load metadata for docker.io/cw2-local/runtime:noble
+#3 [node-b internal] load metadata for docker.io/cw2-local/runtime:noble
 #3 DONE 0.0s
 
 #4 [node-b internal] load metadata for docker.io/cw2-local/go:1.25.1-noble
@@ -67,106 +68,105 @@ $ docker compose -f compose.secure.yaml up --build -d
 #6 resolve docker.io/cw2-local/runtime:noble@sha256:124a411ef3f942b0da46afced7f4a2b507d4636d48ded0c8135fa7479bfd9891 0.0s done
 #6 DONE 0.0s
 
-#7 [node-b build 1/7] FROM docker.io/cw2-local/go:1.25.1-noble@sha256:c0a5badab99591624da0d6395abb84bfc16056e00aa72424990bf68a2bc2cc32
+#7 [node-a build 1/7] FROM docker.io/cw2-local/go:1.25.1-noble@sha256:c0a5badab99591624da0d6395abb84bfc16056e00aa72424990bf68a2bc2cc32
 #7 resolve docker.io/cw2-local/go:1.25.1-noble@sha256:c0a5badab99591624da0d6395abb84bfc16056e00aa72424990bf68a2bc2cc32 0.0s done
 #7 DONE 0.0s
 
-#8 [node-a internal] load build context
-#8 transferring context: 7.85kB 0.0s done
+#8 [node-b internal] load build context
+#8 transferring context: 7.85kB done
 #8 DONE 0.0s
 
-#9 [node-a build 5/7] COPY source/ ./
+#9 [node-c build 6/7] RUN CGO_ENABLED=0 go build -trimpath -o /out/node ./cmd/node
 #9 CACHED
 
-#10 [node-a build 7/7] RUN CGO_ENABLED=0 go build -trimpath -o /out/probe ./cmd/probe
+#10 [node-c runtime 2/5] RUN mkdir -p /app /data && chown -R 65532:65532 /app /data
 #10 CACHED
 
-#11 [node-a build 6/7] RUN CGO_ENABLED=0 go build -trimpath -o /out/node ./cmd/node
+#11 [node-c runtime 4/5] COPY --from=build /out/probe /app/probe
 #11 CACHED
 
-#12 [node-a build 3/7] COPY source/go.mod source/go.sum ./
+#12 [node-c build 2/7] WORKDIR /src
 #12 CACHED
 
-#13 [node-a build 4/7] RUN go mod download
+#13 [node-c runtime 3/5] COPY --from=build /out/node /app/node
 #13 CACHED
 
-#14 [node-a runtime 3/5] COPY --from=build /out/node /app/node
+#14 [node-c build 4/7] RUN go mod download
 #14 CACHED
 
-#15 [node-a runtime 4/5] COPY --from=build /out/probe /app/probe
+#15 [node-c build 7/7] RUN CGO_ENABLED=0 go build -trimpath -o /out/probe ./cmd/probe
 #15 CACHED
 
-#16 [node-a runtime 2/5] RUN mkdir -p /app /data && chown -R 65532:65532 /app /data
+#16 [node-c build 3/7] COPY source/go.mod source/go.sum ./
 #16 CACHED
 
-#17 [node-a build 2/7] WORKDIR /src
+#17 [node-c build 5/7] COPY source/ ./
 #17 CACHED
 
-#18 [node-a runtime 5/5] WORKDIR /app
+#18 [node-c runtime 5/5] WORKDIR /app
 #18 CACHED
 
-#19 [node-c] exporting to image
-#19 exporting layers done
-#19 exporting manifest sha256:68172764eb59f0c6b58a7d89a4d458fe9d3bb68aaed891d8e08b3e0432fc79a7 done
-#19 exporting config sha256:c09a788488943ea98a24c9ca3bff68ba9bd41770ce401957a7e85fa30f54e7b8 done
-#19 exporting attestation manifest sha256:04e8295af36e7a7dc68d51638349a0c0c61e5fe99da3f4b4ab0a4eab1deae789
-#19 exporting attestation manifest sha256:04e8295af36e7a7dc68d51638349a0c0c61e5fe99da3f4b4ab0a4eab1deae789 0.0s done
-#19 exporting manifest list sha256:d2510268af0702e4fec76daf564cb21de0d124d74e122c01a2d957604b8d4a00 done
-#19 naming to docker.io/library/cw2-secure-node-c:latest done
-#19 unpacking to docker.io/library/cw2-secure-node-c:latest done
+#19 [node-b] exporting to image
+#19 exporting layers 0.0s done
+#19 exporting manifest sha256:709445883efcd799ad5292ffbeaf0f691633ac084e0fe5b716ff2cea06d69563 done
+#19 exporting config sha256:5ef92aa2b9f338be90f9f0876b6660e1ed1d25342d20e434153d110c44e7112c done
+#19 exporting attestation manifest sha256:4df1063e2c70c3920d28a2d19727b2b1dd00b807fd447e8a14d4c912af7efd05 0.0s done
+#19 exporting manifest list sha256:dcd6becd9dcc7da79d68589876ae960a7c09ff432821618dcf8ceba7b8c838ad 0.0s done
+#19 naming to docker.io/library/cw2-secure-node-b:latest done
+#19 unpacking to docker.io/library/cw2-secure-node-b:latest 0.0s done
 #19 DONE 0.1s
 
-#20 [node-b] exporting to image
+#20 [node-a] exporting to image
 #20 exporting layers done
-#20 exporting manifest sha256:709445883efcd799ad5292ffbeaf0f691633ac084e0fe5b716ff2cea06d69563 done
-#20 exporting config sha256:5ef92aa2b9f338be90f9f0876b6660e1ed1d25342d20e434153d110c44e7112c done
-#20 exporting attestation manifest sha256:43271a646a9e7f21eb1ec8262bdd7dd799851fad7d975a528903f0d66e5b24c0 0.0s done
-#20 exporting manifest list sha256:a01b5a0325adced70fa1d1514d63f6e6999aaacc5e32bb259d8ab2216c5b0d18 done
-#20 naming to docker.io/library/cw2-secure-node-b:latest done
-#20 unpacking to docker.io/library/cw2-secure-node-b:latest done
+#20 exporting manifest sha256:c6f05d41944495a51e2ec26a1357d3394658f029d8a387850e3492c91432063d done
+#20 exporting config sha256:6a91aaa6de04b52fe3fead64ab9297f26b628500b4eb61be9c658a8f1cc2fe78 done
+#20 exporting attestation manifest sha256:7cd6712355512260d1a7a81a72725d4e083130f0a58aa902b3e4d6c568eb6450 0.0s done
+#20 exporting manifest list sha256:cd2985b25cfa31acc136b25d641d787e57f767073da8b8082c132c45143ff62f 0.0s done
+#20 naming to docker.io/library/cw2-secure-node-a:latest done
+#20 unpacking to docker.io/library/cw2-secure-node-a:latest 0.0s done
 #20 DONE 0.1s
 
-#21 [node-a] exporting to image
+#21 [node-c] exporting to image
 #21 exporting layers done
-#21 exporting manifest sha256:c6f05d41944495a51e2ec26a1357d3394658f029d8a387850e3492c91432063d done
-#21 exporting config sha256:6a91aaa6de04b52fe3fead64ab9297f26b628500b4eb61be9c658a8f1cc2fe78 done
-#21 exporting attestation manifest sha256:31e6eecaf4708150939c962a33474ef731e9d92504c6270d44047bed45c76b51 0.0s done
-#21 exporting manifest list sha256:93ae28fccd8949abb5f186eb8504e3c46508fdc586297fba45a37e2389cb8c5b done
-#21 naming to docker.io/library/cw2-secure-node-a:latest done
-#21 unpacking to docker.io/library/cw2-secure-node-a:latest done
+#21 exporting manifest sha256:68172764eb59f0c6b58a7d89a4d458fe9d3bb68aaed891d8e08b3e0432fc79a7 done
+#21 exporting config sha256:c09a788488943ea98a24c9ca3bff68ba9bd41770ce401957a7e85fa30f54e7b8 done
+#21 exporting attestation manifest sha256:84f4e626fed42e214ad6b363e102c1c93a5bed62817df47083849829a6352389 0.0s done
+#21 exporting manifest list sha256:3980d010c70b9ce2153e3cc24f268424820bf633e80a55388c9b30596723e3bf done
+#21 naming to docker.io/library/cw2-secure-node-c:latest done
+#21 unpacking to docker.io/library/cw2-secure-node-c:latest done
 #21 DONE 0.1s
 
 #22 [node-b] resolving provenance for metadata file
-#22 DONE 0.0s
+#22 DONE 0.1s
 
-#23 [node-a] resolving provenance for metadata file
-#23 DONE 0.0s
+#23 [node-c] resolving provenance for metadata file
+#23 DONE 0.1s
 
-#24 [node-c] resolving provenance for metadata file
+#24 [node-a] resolving provenance for metadata file
 #24 DONE 0.0s
  Image cw2-secure-node-a Built 
  Image cw2-secure-node-b Built 
  Image cw2-secure-node-c Built 
  Network cw2-secure_peers Creating 
  Volume cw2-secure_data-a Creating 
- Volume cw2-secure_data-b Creating 
  Volume cw2-secure_data-c Creating 
+ Volume cw2-secure_data-b Creating 
  Volume cw2-secure_data-a Created 
- Volume cw2-secure_data-b Created 
  Volume cw2-secure_data-c Created 
+ Volume cw2-secure_data-b Created 
  Network cw2-secure_peers Created 
  Container cw2-secure-node-c-1 Creating 
  Container cw2-secure-node-b-1 Creating 
  Container cw2-secure-node-a-1 Creating 
- Container cw2-secure-node-b-1 Created 
  Container cw2-secure-node-a-1 Created 
  Container cw2-secure-node-c-1 Created 
+ Container cw2-secure-node-b-1 Created 
  Container cw2-secure-node-c-1 Starting 
  Container cw2-secure-node-a-1 Starting 
  Container cw2-secure-node-b-1 Starting 
  Container cw2-secure-node-c-1 Started 
- Container cw2-secure-node-a-1 Started 
  Container cw2-secure-node-b-1 Started 
+ Container cw2-secure-node-a-1 Started 
 ok: 3 healthy
 
 $ docker compose -f compose.secure.yaml ps
@@ -220,11 +220,11 @@ $ curl -s --cacert secrets/ca.crt -H @reader https://localhost:8443/v1/peers
 
 
 $ node-c -> node-a over gRPC with mutual TLS
-{"files":[{"modified_unix":1796244971,"name":"w9.txt","sha256":"eea3cd6c7c384a4f4992c79df9c34d2b5984f40838ac6b25a190625151d1cf3a","size":22}],"node_id":"node-a"}
+{"files":[{"modified_unix":1796245766,"name":"w9.txt","sha256":"eea3cd6c7c384a4f4992c79df9c34d2b5984f40838ac6b25a190625151d1cf3a","size":22}],"node_id":"node-a"}
 
 
 $ node-b received node-a's event over the peer listener
-{"events":[{"ID":"node-a-dnajp4q5xo22-3","Kind":"peer.file.added","Origin":"node-a","Name":"w9.txt"}],"stats":{"consumed_by_counter":{"file.synced":1,"peer.file.added":1,"peer.joined":2},"forward_dropped":0,"forward_retried":0,"forward_sent":0,"publish_failed":0,"queue_delivered":8,"queue_dropped":0,"subscribers":13}}
+{"events":[{"ID":"node-a-dnajza7yn4z5-3","Kind":"peer.file.added","Origin":"node-a","Name":"w9.txt"}],"stats":{"consumed_by_counter":{"file.synced":1,"peer.file.added":1,"peer.joined":2},"forward_dropped":0,"forward_retried":0,"forward_sent":0,"publish_failed":0,"queue_delivered":8,"queue_dropped":0,"subscribers":13}}
 
 
 $ inside node-a: probe the peer listener of node-b WITHOUT a client certificate (must fail)
@@ -256,7 +256,7 @@ $ curl --cacert secrets/ca.crt --tls-max 1.2 https://localhost:8441/healthz   # 
 curl exit 35 (non-zero = TLS 1.2 refused, protocol version alert)
 
 ################ Peer listener (mutual TLS + identity), reached on the Docker bridge address of node-b
-node-b bridge address: 172.18.0.4 (the peer port is not published to the host)
+node-b bridge address: 172.18.0.3 (the peer port is not published to the host)
 
 $ node-a certificate + node-a token (authorised node)
 HTTP 200
@@ -286,26 +286,26 @@ $ docker compose -f compose.secure.yaml stop   # SIGTERM
  Container cw2-secure-node-a-1 Stopping 
  Container cw2-secure-node-b-1 Stopping 
  Container cw2-secure-node-c-1 Stopping 
- Container cw2-secure-node-a-1 Stopped 
- Container cw2-secure-node-b-1 Stopped 
  Container cw2-secure-node-c-1 Stopped 
-node-c-1  | 2026/12/02 20:56:18 node=node-c stopped cleanly
-node-b-1  | 2026/12/02 20:56:18 node=node-b stopped cleanly
-node-a-1  | 2026/12/02 20:56:18 node=node-a stopped cleanly
+ Container cw2-secure-node-b-1 Stopped 
+ Container cw2-secure-node-a-1 Stopped 
+node-b-1  | 2026/12/02 21:09:33 node=node-b stopped cleanly
+node-a-1  | 2026/12/02 21:09:33 node=node-a stopped cleanly
+node-c-1  | 2026/12/02 21:09:33 node=node-c stopped cleanly
 
 $ docker compose -f compose.secure.yaml down
- Container cw2-secure-node-a-1 Stopping 
  Container cw2-secure-node-b-1 Stopping 
- Container cw2-secure-node-a-1 Stopped 
- Container cw2-secure-node-a-1 Removing 
+ Container cw2-secure-node-c-1 Stopping 
+ Container cw2-secure-node-a-1 Stopping 
  Container cw2-secure-node-b-1 Stopped 
  Container cw2-secure-node-b-1 Removing 
- Container cw2-secure-node-c-1 Stopping 
  Container cw2-secure-node-c-1 Stopped 
  Container cw2-secure-node-c-1 Removing 
+ Container cw2-secure-node-a-1 Stopped 
+ Container cw2-secure-node-a-1 Removing 
+ Container cw2-secure-node-b-1 Removed 
  Container cw2-secure-node-a-1 Removed 
  Container cw2-secure-node-c-1 Removed 
- Container cw2-secure-node-b-1 Removed 
  Network cw2-secure_peers Removing 
  Network cw2-secure_peers Removed 
 Keep secrets/ private (0700) and outside Git and archives. Delete it after the lab.

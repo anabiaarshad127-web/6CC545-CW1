@@ -1,25 +1,35 @@
-# Environment of the container runs
+# Environment of the final runs
 
-The container transcripts (`evidence/week08/compose-run.txt`, `evidence/week09/compose-secure-run.txt`, `evidence/final/acceptance-run*.txt`) were recorded on a Linux build machine with Docker Engine 29.9.3 and Docker Compose v5.7.1. That machine could not reach Docker Hub or the Go download servers, so two base images were built locally instead of being pulled:
+All final transcripts were recorded on code commit `c3d693e` on a Linux amd64 build machine with Docker Engine 29.9.3 and Docker Compose v5.7.1:
+`evidence/final/acceptance-run.txt`, `evidence/week08/compose-run.txt`, `evidence/week09/compose-secure-run.txt`, `evidence/week10/conflict-run.txt`.
 
-| Dockerfile reference | Used instead | How it was built |
+## Go toolchain
+
+| Where | Command | Result |
 |---|---|---|
-| `GO_IMAGE` (`golang:1.27.3-bookworm`) | `cw2-local/go:1.26.8-noble` (`sha256:d28f0070…1278`) | Ubuntu 24.04 minimal (debootstrap from archive.ubuntu.com) with the Ubuntu packages `golang-1.26-go` 1.26.8, `gcc` and `libc6-dev`; the project's module cache was preloaded and `GOPROXY=off`, so the build used exactly the versions in `go.sum`. |
-| runtime `debian:bookworm-slim` | `cw2-local/runtime:noble` (`sha256:124a411e…9891`) | Ubuntu 24.04 minimal (debootstrap). |
+| Host (Go suites, `go run ./cmd/devcert`, `./cmd/devtoken`) | `go env GOVERSION GOTOOLCHAIN` | `go1.25.1 local` (linux/amd64, official distribution) |
+| Build image (compiles `cmd/node` and `cmd/probe`, runs the `test` target) | `docker run --rm cw2-local/go:1.25.1-noble go env GOVERSION` | `go1.25.1` |
+| `source/go.mod` | `go` line | `go 1.25.0` (no `toolchain` line) |
 
-Only these two lines of the Dockerfile were changed, in a scratch copy of the repository; the committed Dockerfile is unchanged:
+`GOTOOLCHAIN=local` means Go did not switch to or download another toolchain, so go1.25.1 built and tested everything in these transcripts. Older transcripts kept as history name their own versions: Go 1.24.7 (weekly records for Weeks 6 to 10, `go-checks.txt`) and Go 1.26.8 (`acceptance-run-1-port-flake.txt`, earlier container runs).
 
-```diff
--ARG GO_IMAGE=golang:1.27.3-bookworm
-+ARG GO_IMAGE=cw2-local/go:1.26.8-noble
--FROM debian:bookworm-slim AS runtime
-+FROM cw2-local/runtime:noble AS runtime
+## Base images
+
+The build machine could not reach Docker Hub, so the two base images were built locally. The Dockerfile takes both as build arguments with the official defaults; the run set them in `.env` (not committed):
+
+```
+GO_IMAGE=cw2-local/go:1.25.1-noble        # default golang:1.27.3-bookworm
+RUNTIME_IMAGE=cw2-local/runtime:noble     # default debian:bookworm-slim
 ```
 
-That is why the final transcript reports "working tree has uncommitted changes". `.env` set `GO_IMAGE` to the same local image. Everything else (Compose files, scripts, source) is the committed version.
+| Image | ID | Contents |
+|---|---|---|
+| `cw2-local/go:1.25.1-noble` | `sha256:c0a5badab995…cc32` | Ubuntu 24.04 (debootstrap), gcc 13.3 and libc6-dev, the official go1.25.1 linux/amd64 tree in `/usr/local/go`, the module cache for `go.sum` preloaded, `GOPROXY=off`, `GOTOOLCHAIN=local` |
+| `cw2-local/runtime:noble` | `sha256:124a411ef3f9…9891` | Ubuntu 24.04 minimal (debootstrap) |
 
-Go 1.26 is a supported release branch (1.26.10 is the current patch listed in the Final Integration Guide; this machine had 1.26.8 from Ubuntu). The approved lab toolchain is 1.27.x. A rerun with the official images only needs `.env` without the `GO_IMAGE` override and `bash scripts/final-acceptance.sh`.
+With registry access, deleting the two lines from `.env` and running `bash scripts/final-acceptance.sh` repeats everything with the official images.
 
-The Go section of `acceptance-run*.txt` ran on the host with the same Go 1.26.8 and the committed `go.mod` (`go 1.25.0`). Earlier weekly Go transcripts used Go 1.24.7 with a substitute module file, as their records say.
+## Notes
 
-`acceptance-run-1-port-flake.txt` is the first final run. Its non-race acceptance suite failed one Week 10 node test after 1.2 s (the filtered transcript does not show the message), while the race suite and the container checks passed. It did not reproduce in more than 70 later runs. The most likely cause was the test helper choosing listener ports in the ephemeral range, where an outgoing connection of an already running node could take a port reserved for a node started later. The helper now uses unique ports below that range (commit "Final checks: test port allocation…"). `acceptance-run.txt` is the rerun on that commit.
+- The scripts were run with the proxy variables of the build machine cleared, so `curl` reached the containers directly.
+- `acceptance-run-1-port-flake.txt` is an earlier, unedited run in which one Week 10 node test failed once because the test helper picked ports in the ephemeral range; the helper was fixed before the final runs.

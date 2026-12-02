@@ -53,3 +53,14 @@ Go 1.24.7 with gcc for the process run; the final checks used Go 1.26.8 and Dock
 Supplied Week 10 pack (membership, transfer, syncstate contracts and tests); Lamport, "Time, Clocks, and the Ordering of Events in a Distributed System" (1978) for the logical counter; Demers et al., "Epidemic Algorithms for Replicated Database Maintenance" (1987) for anti-entropy; Go `net/http` client and server documentation. I received partial support from AI with this week's work and checked the code and results myself.
 
 No tokens, passwords, real personal data or private keys are in this record.
+
+## Rerun after review: conflict policy at version 5 (commit c3d693e, Go 1.25.1)
+
+Policy: (1) the higher logical version wins; (2) with equal versions the larger writer ID wins (node-c > node-b); (3) the same writer and version with different content is an equivocation.
+
+- Containers (`conflict-run.txt`, `scripts/week10-conflict-check.sh`, new volumes for each run): node-b and node-c each wrote `same.txt` five times while isolated. Both held version 5: node-b `e662176502359ca9…`, node-c `929dbd483c4b69ec…`.
+  - Run A, node-b arrives first: node-a installed node-b's version 5, then node-c's version 5 when node-c joined. All three nodes ended with version 5 by node-c, with nothing quarantined and no change in two more rounds.
+  - Run B, node-c arrives first: node-a installed node-c's version 5. When node-b joined, node-b replaced its own copy with node-c's. All three nodes ended with version 5 by node-c.
+- Go tests (`-v` output at the end of `conflict-run.txt`): `TestWeek10_EqualVersionFiveWriterTieBreakBothOrders` covers the same scenario with real processes, in both orders. `TestEqualVersionFiveTieBreakAndEquivocation` is the planner-level test.
+- Equivocation: `TestWeek10_SameWriterSameVersionDifferentContentIsEquivocation`. node-a held (5, node-c, X) and was offered (5, node-c, Y), then the same test ran in the reverse order. Both times the result was `ErrEquivocation`, nothing was fetched, the held copy stayed and one quarantine record was kept.
+- Earlier results stay as recorded and agree with the policy. Isolated node-a and node-b at version 1 kept node-b's copy (rule 2). The older process run ended with node-c's copy at equal version 3 (rule 2). The racing writes in the final run ended with version 3 by node-b, because node-b's write came after it had seen node-c's version 2 (rule 1).
