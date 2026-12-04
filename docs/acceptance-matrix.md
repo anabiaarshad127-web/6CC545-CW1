@@ -1,6 +1,6 @@
 # CW2 acceptance matrix
 
-Final code commit: `49a0abd` (full hash in `repository.txt`; tag `final-cw2` is the following commit, which adds only the transcripts and document updates). Every final transcript names this commit: `evidence/final/acceptance-run.txt` (`scripts/final-acceptance.sh`: every Go suite, then three secure containers from empty volumes), `evidence/week08/compose-run.txt`, `evidence/week09/compose-secure-run.txt` and `evidence/week10/conflict-run.txt`. The weekly checkpoint evidence is in `evidence/week06/` to `evidence/week10/`, one record per tag.
+Final code commit: `49a0abd` (full hash in `repository.txt`; the commits after it, up to tag `final-cw2`, change only transcripts and documents). Every final transcript names this commit: `evidence/final/acceptance-run.txt` (`scripts/final-acceptance.sh`: every Go suite, then three secure containers from empty volumes), `evidence/week08/compose-run.txt`, `evidence/week09/compose-secure-run.txt` and `evidence/week10/conflict-run.txt`. The weekly checkpoint evidence is in `evidence/week06/` to `evidence/week10/`, one record per tag.
 
 Environment: Linux amd64, gcc 13.3, Docker Engine 29.9.3, Compose v5.7.1. Docker Hub was not reachable, so the two base images were built locally (the official go1.25.1 distribution on Ubuntu 24.04, and Ubuntu 24.04 for the runtime) and passed as the build arguments `GO_IMAGE` and `RUNTIME_IMAGE`; `evidence/final/container-environment.md` gives the details. Older Go transcripts (Go 1.24.7, 1.26.8) are kept unchanged as history.
 

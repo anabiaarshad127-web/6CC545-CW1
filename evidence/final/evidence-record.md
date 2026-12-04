@@ -5,7 +5,7 @@
 | Week | Final integration after Week 10 (CW2-RT0, CW2-AT1 to CW2-AT7) |
 | Repository URL | private repository named in `repository.txt` |
 | Immutable tag | `final-cw2` |
-| Commit hash | code commit of every transcript below: `49a0abd0c07aacee8f93d6d47c3445a4d5b2d754`. `final-cw2` is the next commit, which adds only these transcripts and the document updates written from them |
+| Commit hash | code commit of every transcript below: `49a0abd0c07aacee8f93d6d47c3445a4d5b2d754`. the commits after it, up to `final-cw2`, change only these transcripts and the documents written from them (no file under `source/`, `scripts/`, the Dockerfile or the Compose files) |
 | Go version / OS | go1.25.1 linux/amd64, `GOTOOLCHAIN=local`, CGO_ENABLED=1, gcc 13.3, on the host and in the build image; Docker Engine 29.9.3, Compose v5.7.1 (`container-environment.md`) |
 | Protocol Buffers compiler | protoc 36.2 (`v7.36.2` in the generated-file headers), protoc-gen-go v1.36.6, protoc-gen-go-grpc v1.5.1; generated in CW1 and not regenerated |
 | Date | 2026-12-04, Asia/Karachi (UTC+05:00) |

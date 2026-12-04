@@ -1,5 +1,5 @@
 Private repository: the student's private Git repository, pushed from the submitted Git bundle with its full history and all tags; access is granted to the marker.
 Final commit: tag final-cw2 (show its hash with: git rev-parse "final-cw2^{commit}")
-Code commit of every final transcript: 49a0abd0c07aacee8f93d6d47c3445a4d5b2d754 (final-cw2 adds only the evidence and document updates recorded after those runs)
+Code commit of every final transcript: 49a0abd0c07aacee8f93d6d47c3445a4d5b2d754 (the commits after it, up to final-cw2, change only evidence and documents; check with: git diff --stat 49a0abd final-cw2 -- source scripts Dockerfile compose.yaml compose.secure.yaml)
 Weekly checkpoint tags: week06 dfa02b897a51f904a8f3fd41080dbf42bddcdb5e, week07 4a41ddf38ee6b2f22d558b8e16924c9808e31b4e, week08 0001567797b148d94d4a822cc7dd615d807e8f7e, week09 fce164474ea93c3da360af69b2ce95dac7aebd1b, week10 6d3e5ae382e7570b9e66b421eecd6d93e47c58b9
 CW1: tag final-cw1 15c39b816ec67087388c45495d5985f8239402b0 (unchanged)
