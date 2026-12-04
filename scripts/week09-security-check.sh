@@ -93,7 +93,7 @@ step "node-a certificate + forged token"; curl -s -w '\nHTTP %{http_code}\n' $CA
 
 echo; echo "################ The node refuses to start when a required security setting is missing"
 # Same image and Compose definition as node-a, one setting changed each time; --no-deps, so nothing else starts.
-refuse() { step "$C run --rm --no-deps $1 node-a"; out=$($C run --rm --no-deps $1 node-a 2>&1); code=$?; echo "$out" | grep -iE 'error|needs|requires|must|refus|invalid|no such' | tail -2; echo "exit code $code (non-zero = refused to start)"; }
+refuse() { step "$C run --rm --no-deps $1 node-a"; out=$($C run --rm --no-deps $1 node-a 2>&1); code=$?; echo "$out" | grep -E 'configuration:|node stopped' | tail -2; echo "exit code $code (non-zero = refused to start)"; }
 refuse "-e JWT_KEY_FILE="
 refuse "-e TLS_CERT_FILE="
 refuse "-e CA_FILE=/run/secrets/missing-ca.crt"
