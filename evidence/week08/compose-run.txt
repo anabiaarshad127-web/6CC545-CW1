@@ -1,4 +1,4 @@
-Date: 2026-12-02T21:08:25Z  Commit: c3d693e253e9cd345b35fa11049d1ebec42ac02d
+Date: 2026-12-04T15:27:27Z  Commit: 8b6fd4234bdf70c282504986437db0348267c3f3
 
 $ docker version
 client 29.9.3 server 29.9.3 linux/amd64
@@ -17,7 +17,7 @@ ok: 3 healthy
 
 
 $ 2. ordinary tests in the image (race detector, cgo build stage)
-sha256:f0f6ae2a176307a5e422b7324bf30878732225aabdfabac1d2b79cea79c89942
+sha256:97ea503e1d741e821f81f1db575e93985ae7ce4599ad7a78a688692942faa8a2
 test target passed (go test -race ./... inside cw2-local/go:1.25.1-noble)
 
 $ 3. real node: APP_PACKAGE=./cmd/node
@@ -40,28 +40,28 @@ compose file valid
       - http://127.0.0.1:8080/healthz
 
 $ docker compose up --build -d
- Image cw2-lab-node-b Building 
  Image cw2-lab-node-c Building 
  Image cw2-lab-node-a Building 
+ Image cw2-lab-node-b Building 
 #1 [internal] load local bake definitions
 #1 reading from stdin 1.76kB done
 #1 DONE 0.0s
 
-#2 [node-c internal] load build definition from Dockerfile
+#2 [node-b internal] load build definition from Dockerfile
 #2 transferring dockerfile: 1.21kB done
 #2 DONE 0.0s
 
-#3 [node-a internal] load metadata for docker.io/cw2-local/runtime:noble
+#3 [node-c internal] load metadata for docker.io/cw2-local/runtime:noble
 #3 DONE 0.0s
 
-#4 [node-c internal] load metadata for docker.io/cw2-local/go:1.25.1-noble
+#4 [node-b internal] load metadata for docker.io/cw2-local/go:1.25.1-noble
 #4 DONE 0.0s
 
 #5 [node-b internal] load .dockerignore
 #5 transferring context: 114B done
 #5 DONE 0.0s
 
-#6 [node-a runtime 1/5] FROM docker.io/cw2-local/runtime:noble@sha256:124a411ef3f942b0da46afced7f4a2b507d4636d48ded0c8135fa7479bfd9891
+#6 [node-b runtime 1/5] FROM docker.io/cw2-local/runtime:noble@sha256:124a411ef3f942b0da46afced7f4a2b507d4636d48ded0c8135fa7479bfd9891
 #6 resolve docker.io/cw2-local/runtime:noble@sha256:124a411ef3f942b0da46afced7f4a2b507d4636d48ded0c8135fa7479bfd9891 0.0s done
 #6 DONE 0.0s
 
@@ -69,87 +69,87 @@ $ docker compose up --build -d
 #7 resolve docker.io/cw2-local/go:1.25.1-noble@sha256:c0a5badab99591624da0d6395abb84bfc16056e00aa72424990bf68a2bc2cc32 0.0s done
 #7 DONE 0.0s
 
-#8 [node-b internal] load build context
-#8 transferring context: 7.85kB done
+#8 [node-c internal] load build context
+#8 transferring context: 7.85kB 0.0s done
 #8 DONE 0.0s
 
-#9 [node-c build 4/7] RUN go mod download
+#9 [node-b build 2/7] WORKDIR /src
 #9 CACHED
 
-#10 [node-c runtime 4/5] COPY --from=build /out/probe /app/probe
+#10 [node-b build 4/7] RUN go mod download
 #10 CACHED
 
-#11 [node-c build 6/7] RUN CGO_ENABLED=0 go build -trimpath -o /out/node ./cmd/node
+#11 [node-b build 3/7] COPY source/go.mod source/go.sum ./
 #11 CACHED
 
-#12 [node-c runtime 3/5] COPY --from=build /out/node /app/node
+#12 [node-b runtime 2/5] RUN mkdir -p /app /data && chown -R 65532:65532 /app /data
 #12 CACHED
 
-#13 [node-c build 2/7] WORKDIR /src
+#13 [node-b runtime 4/5] COPY --from=build /out/probe /app/probe
 #13 CACHED
 
-#14 [node-c build 5/7] COPY source/ ./
+#14 [node-b runtime 3/5] COPY --from=build /out/node /app/node
 #14 CACHED
 
-#15 [node-c runtime 2/5] RUN mkdir -p /app /data && chown -R 65532:65532 /app /data
+#15 [node-b build 6/7] RUN CGO_ENABLED=0 go build -trimpath -o /out/node ./cmd/node
 #15 CACHED
 
-#16 [node-c build 7/7] RUN CGO_ENABLED=0 go build -trimpath -o /out/probe ./cmd/probe
+#16 [node-b build 5/7] COPY source/ ./
 #16 CACHED
 
-#17 [node-c build 3/7] COPY source/go.mod source/go.sum ./
+#17 [node-b build 7/7] RUN CGO_ENABLED=0 go build -trimpath -o /out/probe ./cmd/probe
 #17 CACHED
 
-#18 [node-c runtime 5/5] WORKDIR /app
+#18 [node-b runtime 5/5] WORKDIR /app
 #18 CACHED
 
-#19 [node-a] exporting to image
+#19 [node-b] exporting to image
 #19 exporting layers done
-#19 exporting manifest sha256:a3f5312411aebbc572f649863bbef98f7ca1e84a4893704aa95de6e4c9464c1b 0.0s done
-#19 exporting config sha256:f42a545430472234924b5707181d046e7ee848f12bea5fd9483947f8dd60c765 done
-#19 exporting attestation manifest sha256:0cd3e88a19d27884075637713e3c23e6de461e1a01ba9928175ec318668ab54d 0.0s done
-#19 exporting manifest list sha256:abd500cac92aefccac9a2275bab083c185d5d4a11137cebb9d612873118acb5f 0.0s done
-#19 naming to docker.io/library/cw2-lab-node-a:latest
-#19 naming to docker.io/library/cw2-lab-node-a:latest done
-#19 unpacking to docker.io/library/cw2-lab-node-a:latest done
+#19 exporting manifest sha256:493d8b353207d1b002b6b2eb457635ce32f87e1e53418efdb627c829f886bdd9 done
+#19 exporting config sha256:fef90f6454ad53b5a14ba97486a64e6de6983aae0f8ce4185fd0712a6d4a04bf done
+#19 exporting attestation manifest sha256:df80462c5d27071bfa6683aa556e95116c4f5b3a3d014b9c7093066fd5cc9a4a 0.0s done
+#19 exporting manifest list sha256:1392683d509ee13a13c0b32a59687207a0a9730f41e06aeff17616f256c0cbd6
+#19 exporting manifest list sha256:1392683d509ee13a13c0b32a59687207a0a9730f41e06aeff17616f256c0cbd6 0.0s done
+#19 naming to docker.io/library/cw2-lab-node-b:latest done
+#19 unpacking to docker.io/library/cw2-lab-node-b:latest done
 #19 DONE 0.1s
 
-#20 [node-b] exporting to image
+#20 [node-c] exporting to image
 #20 exporting layers done
-#20 exporting manifest sha256:493d8b353207d1b002b6b2eb457635ce32f87e1e53418efdb627c829f886bdd9 0.0s done
-#20 exporting config sha256:fef90f6454ad53b5a14ba97486a64e6de6983aae0f8ce4185fd0712a6d4a04bf done
-#20 exporting attestation manifest sha256:a826b7a7903d16f7854688d3f8a155b4f01957df2fb1fb9674b37231053bfa00 0.0s done
-#20 exporting manifest list sha256:2d9bc643fe4f2e4e7b0b54312b1c95ff3707944ef69bd2407be3303676a8c3f2 0.0s done
-#20 naming to docker.io/library/cw2-lab-node-b:latest done
-#20 unpacking to docker.io/library/cw2-lab-node-b:latest done
+#20 exporting manifest sha256:07879d84ad0d801c19fcec5047c692a6cd904a66019bc9566c1cab0a37841a0c done
+#20 exporting config sha256:e01a2ea2f630c5611ae8cacc1e4fcef659f0147fc7c2e73dce08f469429d8bdb done
+#20 exporting attestation manifest sha256:011cd2542b4b6ad5883fa9600c7082cdef601f73b498e4aafd3328300a0dfa20 0.0s done
+#20 exporting manifest list sha256:b5a333a1d46589db77c8d22747ab9faecaefe742a023435b299597c7cc43f98f 0.0s done
+#20 naming to docker.io/library/cw2-lab-node-c:latest done
+#20 unpacking to docker.io/library/cw2-lab-node-c:latest done
 #20 DONE 0.1s
 
-#21 [node-c] exporting to image
+#21 [node-a] exporting to image
 #21 exporting layers done
-#21 exporting manifest sha256:07879d84ad0d801c19fcec5047c692a6cd904a66019bc9566c1cab0a37841a0c 0.0s done
-#21 exporting config sha256:e01a2ea2f630c5611ae8cacc1e4fcef659f0147fc7c2e73dce08f469429d8bdb done
-#21 exporting attestation manifest sha256:67ec2f4c02a4be3603844abe6e51b24f10bdf5d9b60ac518a0e8858593322451 0.0s done
-#21 exporting manifest list sha256:44035e1afdc64e3eb3e8935986e34dcd91198224e7e0dc4d0f9a45b0110af610 0.0s done
-#21 naming to docker.io/library/cw2-lab-node-c:latest done
-#21 unpacking to docker.io/library/cw2-lab-node-c:latest done
+#21 exporting manifest sha256:a3f5312411aebbc572f649863bbef98f7ca1e84a4893704aa95de6e4c9464c1b done
+#21 exporting config sha256:f42a545430472234924b5707181d046e7ee848f12bea5fd9483947f8dd60c765 done
+#21 exporting attestation manifest sha256:ee235b6eafc6320bcb115c868b4c27286f242699145c075addf0fbb81f2dc84a 0.0s done
+#21 exporting manifest list sha256:0dc7bb89950809365d5a042c31b5cdb77167d84afec467ed42b557b7a1aea921 0.0s done
+#21 naming to docker.io/library/cw2-lab-node-a:latest done
+#21 unpacking to docker.io/library/cw2-lab-node-a:latest done
 #21 DONE 0.1s
 
-#22 [node-b] resolving provenance for metadata file
+#22 [node-a] resolving provenance for metadata file
 #22 DONE 0.0s
 
 #23 [node-c] resolving provenance for metadata file
 #23 DONE 0.0s
 
-#24 [node-a] resolving provenance for metadata file
+#24 [node-b] resolving provenance for metadata file
 #24 DONE 0.0s
+ Image cw2-lab-node-a Built 
  Image cw2-lab-node-b Built 
  Image cw2-lab-node-c Built 
- Image cw2-lab-node-a Built 
  Network cw2-lab_peers Creating 
  Network cw2-lab_peers Created 
- Container cw2-lab-node-a-1 Creating 
  Container cw2-lab-node-c-1 Creating 
  Container cw2-lab-node-b-1 Creating 
+ Container cw2-lab-node-a-1 Creating 
  Container cw2-lab-node-b-1 Created 
  Container cw2-lab-node-a-1 Created 
  Container cw2-lab-node-c-1 Created 
@@ -211,7 +211,7 @@ $ 4. stop node-b; node-a stays healthy and the remote call fails within the time
 node-a /healthz -> 200
 {"error":"remote_unavailable"}
 
-(time 0.003273s)
+(time 0.002681s)
 
 $ docker compose start node-b
  Container cw2-lab-node-b-1 Starting 
@@ -221,9 +221,9 @@ ok: 3 healthy
 
 
 $ 5. stop and start every container: the file and its SHA-256 survive on node-a's volume
+ Container cw2-lab-node-a-1 Stopping 
  Container cw2-lab-node-b-1 Stopping 
  Container cw2-lab-node-c-1 Stopping 
- Container cw2-lab-node-a-1 Stopping 
  Container cw2-lab-node-c-1 Stopped 
  Container cw2-lab-node-b-1 Stopped 
  Container cw2-lab-node-a-1 Stopped 
@@ -238,7 +238,7 @@ node-c    exited
  Container cw2-lab-node-a-1 Started 
  Container cw2-lab-node-b-1 Started 
 ok: 3 healthy
-[{"name":"w8.txt","size":22,"sha256":"f5415303ab0bba20fd7e3ec9744d3b1477dbac0d13f836bb987b6c0d8cce97c0","modified_unix":1796245726}]
+[{"name":"w8.txt","size":22,"sha256":"f5415303ab0bba20fd7e3ec9744d3b1477dbac0d13f836bb987b6c0d8cce97c0","modified_unix":1796398072}]
 
 w8.txt from node-a after restart: f5415303ab0bba20fd7e3ec9744d3b1477dbac0d13f836bb987b6c0d8cce97c0  (uploaded f5415303ab0bba20fd7e3ec9744d3b1477dbac0d13f836bb987b6c0d8cce97c0)
 
@@ -246,52 +246,52 @@ $ restart node-a alone
  Container cw2-lab-node-a-1 Restarting 
  Container cw2-lab-node-a-1 Started 
 ok: 3 healthy
-[{"name":"w8.txt","size":22,"sha256":"f5415303ab0bba20fd7e3ec9744d3b1477dbac0d13f836bb987b6c0d8cce97c0","modified_unix":1796245726}]
+[{"name":"w8.txt","size":22,"sha256":"f5415303ab0bba20fd7e3ec9744d3b1477dbac0d13f836bb987b6c0d8cce97c0","modified_unix":1796398072}]
 
 
 $ docker compose logs --no-color (plain lines)
-node-c-1  | 2026/12/02 21:08:36 node=node-c http=0.0.0.0:8080 advertise=http://node-c:8080 ready (SECURITY_MODE=insecure-lab: closed-lab cleartext profile, no authentication)
-node-c-1  | 2026/12/02 21:08:54 node=node-c shutdown completed in 0s
-node-c-1  | 2026/12/02 21:08:54 node=node-c stopped cleanly
-node-c-1  | 2026/12/02 21:08:55 node=node-c http=0.0.0.0:8080 advertise=http://node-c:8080 ready (SECURITY_MODE=insecure-lab: closed-lab cleartext profile, no authentication)
-node-b-1  | 2026/12/02 21:08:36 node=node-b http=0.0.0.0:8080 advertise=http://node-b:8080 ready (SECURITY_MODE=insecure-lab: closed-lab cleartext profile, no authentication)
-node-b-1  | 2026/12/02 21:08:47 node=node-b shutdown completed in 0s
-node-b-1  | 2026/12/02 21:08:47 node=node-b stopped cleanly
-node-b-1  | 2026/12/02 21:08:47 node=node-b http=0.0.0.0:8080 advertise=http://node-b:8080 ready (SECURITY_MODE=insecure-lab: closed-lab cleartext profile, no authentication)
-node-b-1  | 2026/12/02 21:08:54 node=node-b shutdown completed in 0s
-node-b-1  | 2026/12/02 21:08:54 node=node-b stopped cleanly
-node-b-1  | 2026/12/02 21:08:55 node=node-b http=0.0.0.0:8080 advertise=http://node-b:8080 ready (SECURITY_MODE=insecure-lab: closed-lab cleartext profile, no authentication)
-node-a-1  | 2026/12/02 21:08:36 node=node-a http=0.0.0.0:8080 advertise=http://node-a:8080 ready (SECURITY_MODE=insecure-lab: closed-lab cleartext profile, no authentication)
-node-a-1  | 2026/12/02 21:08:54 node=node-a shutdown completed in 0s
-node-a-1  | 2026/12/02 21:08:54 node=node-a stopped cleanly
-node-a-1  | 2026/12/02 21:08:55 node=node-a http=0.0.0.0:8080 advertise=http://node-a:8080 ready (SECURITY_MODE=insecure-lab: closed-lab cleartext profile, no authentication)
-node-a-1  | 2026/12/02 21:09:02 node=node-a shutdown completed in 0s
-node-a-1  | 2026/12/02 21:09:02 node=node-a stopped cleanly
-node-a-1  | 2026/12/02 21:09:02 node=node-a http=0.0.0.0:8080 advertise=http://node-a:8080 ready (SECURITY_MODE=insecure-lab: closed-lab cleartext profile, no authentication)
+node-c-1  | 2026/12/04 15:27:42 node=node-c http=0.0.0.0:8080 advertise=http://node-c:8080 ready (SECURITY_MODE=insecure-lab: closed-lab cleartext profile, no authentication)
+node-c-1  | 2026/12/04 15:27:59 node=node-c shutdown completed in 0s
+node-c-1  | 2026/12/04 15:27:59 node=node-c stopped cleanly
+node-c-1  | 2026/12/04 15:28:00 node=node-c http=0.0.0.0:8080 advertise=http://node-c:8080 ready (SECURITY_MODE=insecure-lab: closed-lab cleartext profile, no authentication)
+node-a-1  | 2026/12/04 15:27:42 node=node-a http=0.0.0.0:8080 advertise=http://node-a:8080 ready (SECURITY_MODE=insecure-lab: closed-lab cleartext profile, no authentication)
+node-a-1  | 2026/12/04 15:27:59 node=node-a shutdown completed in 0s
+node-a-1  | 2026/12/04 15:27:59 node=node-a stopped cleanly
+node-a-1  | 2026/12/04 15:28:00 node=node-a http=0.0.0.0:8080 advertise=http://node-a:8080 ready (SECURITY_MODE=insecure-lab: closed-lab cleartext profile, no authentication)
+node-a-1  | 2026/12/04 15:28:07 node=node-a shutdown completed in 0s
+node-a-1  | 2026/12/04 15:28:07 node=node-a stopped cleanly
+node-a-1  | 2026/12/04 15:28:07 node=node-a http=0.0.0.0:8080 advertise=http://node-a:8080 ready (SECURITY_MODE=insecure-lab: closed-lab cleartext profile, no authentication)
+node-b-1  | 2026/12/04 15:27:42 node=node-b http=0.0.0.0:8080 advertise=http://node-b:8080 ready (SECURITY_MODE=insecure-lab: closed-lab cleartext profile, no authentication)
+node-b-1  | 2026/12/04 15:27:52 node=node-b shutdown completed in 0s
+node-b-1  | 2026/12/04 15:27:52 node=node-b stopped cleanly
+node-b-1  | 2026/12/04 15:27:53 node=node-b http=0.0.0.0:8080 advertise=http://node-b:8080 ready (SECURITY_MODE=insecure-lab: closed-lab cleartext profile, no authentication)
+node-b-1  | 2026/12/04 15:27:59 node=node-b shutdown completed in 0s
+node-b-1  | 2026/12/04 15:27:59 node=node-b stopped cleanly
+node-b-1  | 2026/12/04 15:28:00 node=node-b http=0.0.0.0:8080 advertise=http://node-b:8080 ready (SECURITY_MODE=insecure-lab: closed-lab cleartext profile, no authentication)
 
 $ docker compose down
+ Container cw2-lab-node-a-1 Stopping 
  Container cw2-lab-node-b-1 Stopping 
  Container cw2-lab-node-c-1 Stopping 
- Container cw2-lab-node-a-1 Stopping 
- Container cw2-lab-node-b-1 Stopped 
- Container cw2-lab-node-b-1 Removing 
- Container cw2-lab-node-b-1 Removed 
- Container cw2-lab-node-a-1 Stopped 
- Container cw2-lab-node-a-1 Removing 
- Container cw2-lab-node-a-1 Removed 
  Container cw2-lab-node-c-1 Stopped 
  Container cw2-lab-node-c-1 Removing 
  Container cw2-lab-node-c-1 Removed 
+ Container cw2-lab-node-a-1 Stopped 
+ Container cw2-lab-node-a-1 Removing 
+ Container cw2-lab-node-a-1 Removed 
+ Container cw2-lab-node-b-1 Stopped 
+ Container cw2-lab-node-b-1 Removing 
+ Container cw2-lab-node-b-1 Removed 
  Network cw2-lab_peers Removing 
  Network cw2-lab_peers Removed 
 
 $ docker compose up -d; data still there after down
 ok: 3 healthy
-[{"name":"w8.txt","size":22,"sha256":"f5415303ab0bba20fd7e3ec9744d3b1477dbac0d13f836bb987b6c0d8cce97c0","modified_unix":1796245726}]
+[{"name":"w8.txt","size":22,"sha256":"f5415303ab0bba20fd7e3ec9744d3b1477dbac0d13f836bb987b6c0d8cce97c0","modified_unix":1796398072}]
 
+ Container cw2-lab-node-b-1 Stopping 
  Container cw2-lab-node-c-1 Stopping 
  Container cw2-lab-node-a-1 Stopping 
- Container cw2-lab-node-b-1 Stopping 
  Container cw2-lab-node-b-1 Stopped 
  Container cw2-lab-node-b-1 Removing 
  Container cw2-lab-node-b-1 Removed 

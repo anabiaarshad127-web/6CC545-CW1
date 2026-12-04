@@ -68,6 +68,7 @@ step "reader PUT (403)"; curl -s -o /dev/null -w '%{http_code}\n' $CA $R -X PUT 
 step "peer listener from inside node-a without a client certificate (must fail)"; $C exec -T node-a /app/probe -url https://node-b:9444/v1/peer/hello -ca /run/secrets/ca.crt; echo "probe exit $?"
 
 echo; echo "################ CW2-AT5: membership"
+echo "(volumes data-a/b/c persist between runs, so files and incarnations from earlier runs appear; version numbers come from each node's Lamport clock)"
 sleep 5; for x in a b c; do mem $x; done
 
 echo; echo "################ CW2-AT6: verified transfer and conflict decisions"
@@ -99,7 +100,7 @@ step "$C restart node-b (data kept, incarnation advances)"; $C restart node-b; w
 echo; echo "################ CW2-AT7: logs, partial files, clean stop"
 step "credential strings in logs"; $C logs --no-color | grep -c -E 'eyJ|Bearer|PRIVATE KEY'
 step "$C stop"; $C stop
-$C logs --no-color | grep -E 'shutdown completed|stopped cleanly' | tail -6
+for n in node-a node-b node-c; do $C logs --no-color $n | grep -E 'shutdown completed|stopped cleanly' | tail -2; done
 GO_IMAGE=$(grep -E '^GO_IMAGE=' .env 2>/dev/null | cut -d= -f2); GO_IMAGE=${GO_IMAGE:-golang:1.27.3-bookworm}
 for v in data-a data-b data-c; do step "find (volume cw2-secure_$v) -name '.tmp-*'   # no partial files"
   docker run --rm -v cw2-secure_$v:/d:ro "$GO_IMAGE" sh -c 'find /d -name ".tmp-*"; ls /d/files /d/state'; done
