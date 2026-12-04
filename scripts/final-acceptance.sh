@@ -25,7 +25,11 @@ step "go test ./... -count=1 -timeout 60s"; go test ./... -count=1 -timeout 60s 
 step "go test -tags acceptance ./... -count=1 -timeout 60s"; go test -tags acceptance ./... -count=1 -timeout 60s 2>&1 | grep -E '^(ok|FAIL|---|panic)'
 step "go test -race -tags acceptance ./... -count=1 -timeout 120s"; go test -race -tags acceptance ./... -count=1 -timeout 120s 2>&1 | grep -E '^(ok|FAIL|---|panic|WARNING: DATA RACE)'
 step "go test -race ./internal/app -run 'Week0[6-9]|Week10' -count=1 -v"; go test -race ./internal/app -run 'Week0[6-9]|Week10' -count=1 -v 2>&1 | grep -E '^\s*(--- |ok|FAIL)'
-step "go vet ./..."; go vet ./... && echo "(no findings)"
+step "go test -race ./... -count=1 -timeout 120s"; go test -race ./... -count=1 -timeout 120s 2>&1 | grep -E '^(ok|FAIL|---|panic|WARNING: DATA RACE)'
+step "go test -race -tags acceptance ./internal/events ./internal/storage -count=1 -v   # Week 6 bus, Week 7 store"; go test -race -tags acceptance ./internal/events ./internal/storage -count=1 -v 2>&1 | grep -E '^\s*(--- |ok|FAIL)'
+step "go run ./cmd/eventdemo   # Week 6: two fast subscribers and one that never reads"; go run ./cmd/eventdemo
+step "go vet ./...   # static analysis (staticcheck could not be installed here: the Go module proxy is blocked)"; go vet ./... && echo "(no findings)"
+step "gofmt -l .   # empty output = every file formatted"; out=$(gofmt -l .); [ -z "$out" ] && echo "(no unformatted files)" || echo "$out"
 step "sh scripts/check-cw2.sh race"; sh scripts/check-cw2.sh race 2>&1 | grep -E '^(ok|FAIL)'
 cd ..
 
@@ -51,7 +55,7 @@ wait_healthy 3
 step "$C ps"; $C ps --format 'table {{.Service}}\t{{.State}}\t{{.Health}}\t{{.Ports}}'
 CA="--cacert secrets/ca.crt"; R="-H @$tmp/hreader"; W="-H @$tmp/hwriter"
 port() { case $1 in a) echo 8441;; b) echo 8442;; c) echo 8443;; esac; }
-mem() { curl -s $CA $R https://localhost:$(port $1)/v1/membership | python3 -c 'import json,sys; v=json.load(sys.stdin); print("node-'$1'", "incarnation", v["incarnation"], "members", [(m["id"], m["incarnation"]) for m in v["members"]])'; }
+mem() { curl -s $CA $R https://localhost:$(port $1)/v1/membership | python3 -c 'import json,sys; v=json.load(sys.stdin); print("node-'$1'", "incarnation", v["incarnation"], "ttl", v["ttl"], "members", [(m["id"], m["incarnation"]) for m in v["members"]], "expired", v["stats"]["expired"])'; }
 syncv() { curl -s $CA $R https://localhost:$(port $1)/v1/sync | python3 -c 'import json,sys; v=json.load(sys.stdin); print("node-'$1'", [(f["name"], f["version"], f["writer_id"], f["sha256"][:12]) for f in v["files"]], "quarantine", len(v["quarantine"]))'; }
 put() { h=$( (sha256sum "$3" 2>/dev/null || shasum -a 256 "$3") | cut -c1-64); curl -s -o /dev/null -w "PUT $2 on node-$1 -> %{http_code}\n" $CA $W -X PUT -H "X-Content-SHA256: $h" --data-binary @"$3" https://localhost:$(port $1)/v1/files/$2; }
 sum() { curl -s $CA $R https://localhost:$(port $1)/v1/files/$2 | (sha256sum 2>/dev/null || shasum -a 256) | cut -c1-64; }
@@ -69,6 +73,12 @@ sleep 5; for x in a b c; do mem $x; done
 echo; echo "################ CW2-AT6: verified transfer and conflict decisions"
 step "upload on node-a"; put a f1.txt "$tmp/f1"; sleep 8
 for x in a b c; do echo "node-$x f1.txt $(sum $x f1.txt)"; done; echo "expected  $( (sha256sum "$tmp/f1" 2>/dev/null || shasum -a 256 "$tmp/f1") | cut -c1-64)"
+step "real transfer: 1 MiB of random bytes uploaded on node-a, read back from every node and from every volume on disk"
+head -c 1048576 /dev/urandom > "$tmp/big"; put a big.bin "$tmp/big"; sleep 10
+echo "expected  size $(wc -c < "$tmp/big") sha256 $( (sha256sum "$tmp/big" 2>/dev/null || shasum -a 256 "$tmp/big") | cut -c1-64)"
+for x in a b c; do curl -s $CA $R https://localhost:$(port $x)/v1/files/big.bin -o "$tmp/got-$x"; echo "node-$x API size $(wc -c < "$tmp/got-$x") sha256 $( (sha256sum "$tmp/got-$x" 2>/dev/null || shasum -a 256 "$tmp/got-$x") | cut -c1-64)"; done
+GI0=$(grep -E '^GO_IMAGE=' .env 2>/dev/null | cut -d= -f2); GI0=${GI0:-golang:1.27.3-bookworm}
+for v in a b c; do echo "volume cw2-secure_data-$v on disk: $(docker run --rm -v cw2-secure_data-$v:/d:ro "$GI0" sh -c 'stat -c %s /d/files/big.bin; sha256sum /d/files/big.bin' | tr '\n' ' ')"; done
 printf 'copy from node-b\n' > "$tmp/cb"; printf 'copy from node-c\n' > "$tmp/cc"
 step "concurrent writes of same.txt on node-b and node-c"; put b same.txt "$tmp/cb" & pb=$!; put c same.txt "$tmp/cc" & pc=$!
 wait "$pb" "$pc"   # explicit PIDs: a bare wait would also wait for the tee above

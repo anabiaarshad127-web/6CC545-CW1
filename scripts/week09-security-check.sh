@@ -91,6 +91,15 @@ step "client certificate from the rogue CA"; curl -s -o /dev/null -w 'HTTP %{htt
 step "node-a certificate + a token for node-c (identity mismatch)"; curl -s -w '\nHTTP %{http_code}\n' $CA --cert secrets/node-a/server.crt --key secrets/node-a/server.key -H "Authorization: Bearer $(cat "$tmp/pc")" $P
 step "node-a certificate + forged token"; curl -s -w '\nHTTP %{http_code}\n' $CA --cert secrets/node-a/server.crt --key secrets/node-a/server.key -H "Authorization: Bearer $(cat "$tmp/forged")" $P
 
+echo; echo "################ The node refuses to start when a required security setting is missing"
+# Same image and Compose definition as node-a, one setting changed each time; --no-deps, so nothing else starts.
+refuse() { step "$C run --rm --no-deps $1 node-a"; out=$($C run --rm --no-deps $1 node-a 2>&1); code=$?; echo "$out" | grep -iE 'error|needs|requires|must|refus|invalid|no such' | tail -2; echo "exit code $code (non-zero = refused to start)"; }
+refuse "-e JWT_KEY_FILE="
+refuse "-e TLS_CERT_FILE="
+refuse "-e CA_FILE=/run/secrets/missing-ca.crt"
+refuse "-e PEER_ALLOWLIST="
+refuse "-e SECURITY_MODE="
+
 step "logs contain no credentials: grep -c -E 'eyJ|Bearer|PRIVATE KEY'"; $C logs --no-color | grep -c -E 'eyJ|Bearer|PRIVATE KEY'
 step "$C stop   # SIGTERM"; $C stop
 $C logs --no-color | grep -E 'stopped cleanly' | tail -3
