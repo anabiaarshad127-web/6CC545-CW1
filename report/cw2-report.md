@@ -10,6 +10,7 @@ The problem was to turn the CW1 node into a decentralised file service. Three eq
 At the end of CW1 a node could report its health, register peers, keep a metadata catalogue, exchange TCP and UDP messages and read another node's catalogue over gRPC. It described files but did not store them, and it had no authentication. The CW1 feedback also showed that one idle TCP client could block the server. I fixed that before Week 6 with one goroutine per connection, a cap of 32 and a first-byte deadline.
 
 The final system keeps the same module and tests and adds four things:
+
 - an event bus;
 - verified atomic storage;
 - a Docker deployment of three nodes;
@@ -22,11 +23,13 @@ The main constraints were the supplied wireframe contracts, HS256 for tokens, an
 ![One node and its peers in the secure profile (docs/cw2-architecture.png)](../docs/cw2-architecture.png){width=100%}
 
 Each node is one process (`cmd/node`) with three listeners in the secure profile:
+
 - the client API (HTTPS, port 8443);
 - gRPC for the CW1 metadata service (9443);
 - a peer HTTPS listener that requires client certificates (9444).
 
 Behind them:
+
 - `fileService` accepts uploads;
 - `versionBook` gives each file a logical version;
 - `storage.Store` owns the bytes under `DATA_DIR/files`;
@@ -38,6 +41,7 @@ Durable state (`node.json`, versions, replay watermarks) lives in `DATA_DIR/stat
 All settings come from outside, with flags first, then environment, then defaults: identity, listeners, advertised addresses, data folder, seeds, allow-list and secret paths. `compose.secure.yaml` starts three containers from one multi-stage image on a private bridge network. Each container has its own volume and its own certificate, delivered as a read-only Docker secret. Only the client API is published, and only on 127.0.0.1. The containers run as a non-root user on a read-only root file system with a health check.
 
 Lifecycle:
+
 1. On start, a node validates its configuration and refuses to run if any security setting is missing.
 2. It recovers its store, advances and syncs its incarnation, and restores its watermarks.
 3. Only then does it open its listeners and report ready.
@@ -58,6 +62,7 @@ Names are validated against a portable set, and the size limit gives 413. A dige
 # 4. Security and threat model
 
 The assets are stored files, version records, node private keys, the JWT key and the membership state. The threat model (`docs/threat-model.md`) covers four trust boundaries:
+
 - host to client API;
 - node to node;
 - host to container;
@@ -66,6 +71,7 @@ The assets are stored files, version records, node private keys, the JWT key and
 The main threats are eavesdropping, forged or replayed tokens, impersonated nodes, path traversal, tampered transfers and leaked secrets.
 
 All secure traffic uses TLS 1.3. Clients must trust the lab CA and present a bearer token:
+
 - `/healthz` is public;
 - `GET` and `HEAD` need `reader`;
 - writes need `writer`.
@@ -81,6 +87,7 @@ The residual risk is the shared HS256 key: any node, or anyone who can read `jwt
 # 5. Peer discovery, transfer and synchronisation
 
 Every second a node announces its ID, peer URL, incarnation and sequence to its members, its candidates and its known seeds. The receiver accepts an announcement only if two things hold:
+
 - the ID equals the identity proven by the TLS handshake;
 - the pair (incarnation, sequence) is above the stored watermark for that identity.
 
@@ -91,6 +98,7 @@ Each file carries `(version, writer_id)`. A local write takes one more than the 
 Two workers reconcile from a bounded queue fed by events, joins and a 5 s anti-entropy tick (Demers et al., 1987). For each record a peer wins, a worker takes a per-name lock and checks again that the record still wins. Only then does it fetch the file over mutual TLS: https only, the member's authenticated host, no redirects and a 30 s deadline. The bytes go through `Store.Put` with the size and SHA-256 from the authenticated catalogue, so a corrupt, truncated or oversized response is rejected and the old file stays. The version record is written only after the bytes are in place.
 
 The conflict policy has three rules:
+
 1. The higher version wins.
 2. With equal versions, the larger writer ID wins.
 3. The same writer and version with different content is an equivocation, which is quarantined, not fetched.
@@ -99,9 +107,10 @@ The hash never picks a winner, because that would hide a protocol error. The alt
 
 # 6. Testing, resilience and evidence
 
-All final results come from one commit and one toolchain, go1.25.1 with `GOTOOLCHAIN=local`, on the host and in the build image. Ordinary, acceptance and race suites all passed. With `-race -tags acceptance`, {TESTCOUNT} tests and subtests passed and none failed, including every supplied contract test and all CW1 regression tests. `go vet`, `gofmt -l` and `go mod verify` reported nothing. Static analysis is limited to `go vet`, because `staticcheck` could not be installed.
+All final results come from one commit and one toolchain, go1.25.1 with `GOTOOLCHAIN=local`, on the host and in the build image. Ordinary, acceptance and race suites all passed. With `-race -tags acceptance`, 151 tests and subtests passed and none failed, including every supplied contract test and all CW1 regression tests. `go vet`, `gofmt -l` and `go mod verify` reported nothing. Static analysis is limited to `go vet`, because `staticcheck` could not be installed.
 
 The tests are designed to fail when a control fails, not only to pass on the happy path:
+
 - Security tests send no token, expired, forged and wrong-audience tokens, a reader write, an untrusted CA, a non-enrolled certificate and a mismatched subject, and each must be refused.
 - Storage tests break uploads in several ways (short, long, corrupt, failing, cancelled, oversized) and require the previous version to survive.
 - Transfer tests serve corrupt, short, long and redirected responses.
@@ -123,6 +132,7 @@ Consistency is eventual and depends on peers eventually talking and applying the
 Scalability is limited by full-membership announcements every second and by full catalogues in every anti-entropy round. These costs grow with nodes and files, so a larger system would need gossip with partial views and digest-based or incremental catalogues.
 
 Operationally:
+
 - the shared HS256 key is a single point of compromise;
 - certificates expire after 48 hours and are rotated by hand;
 - the evidence used locally built base images.

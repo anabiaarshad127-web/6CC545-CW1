@@ -1,17 +1,74 @@
-# CW2 evidence record: final integration (rerun after review)
+# CW2 evidence record: final integration
 
-Code commit for every final transcript: `c3d693e`. `repository.txt` gives the full hash, the tag `final-cw2` and the repository URL.
-Toolchain: `go env GOVERSION` = go1.25.1 on the host and in the build image (`container-environment.md`).
+| Field | Value |
+|---|---|
+| Week | Final integration after Week 10 (CW2-RT0, CW2-AT1 to CW2-AT7) |
+| Repository URL | private repository named in `repository.txt` |
+| Immutable tag | `final-cw2` |
+| Commit hash | code commit of every transcript below: `49a0abd0c07aacee8f93d6d47c3445a4d5b2d754`. `final-cw2` is the next commit, which adds only these transcripts and the document updates written from them |
+| Go version / OS | go1.25.1 linux/amd64, `GOTOOLCHAIN=local`, CGO_ENABLED=1, gcc 13.3, on the host and in the build image; Docker Engine 29.9.3, Compose v5.7.1 (`container-environment.md`) |
+| Protocol Buffers compiler | protoc 36.2 (`v7.36.2` in the generated-file headers), protoc-gen-go v1.36.6, protoc-gen-go-grpc v1.5.1; generated in CW1 and not regenerated |
+| Date | 2026-12-04, Asia/Karachi (UTC+05:00) |
 
-| File | Script | What it shows | Result |
-|---|---|---|---|
-| `acceptance-run.txt` | `scripts/final-acceptance.sh` | `go mod verify`, build, ordinary, acceptance and race suites, `go vet`; three secure containers: discovery (membership), verified transfer (same SHA-256 on three nodes), racing writes, the seed stopped and the others continuing, restart with incarnation 2, restarted node-b keeps its data, no temporary files, no credentials in logs, clean stop; then the conflict run | All passed; 151 tests and subtests with `-race -tags acceptance`, 0 failed |
-| `../week08/compose-run.txt` | `scripts/week08-compose-check.sh` | Three containers of the real node, service-name aliases, one volume per node, test target in the image, a stopped peer, stop/start and down/up keep the file and its SHA-256 | Passed |
-| `../week09/compose-secure-run.txt` | `scripts/week09-security-check.sh` | Secure stack: authorised nodes communicate (peers, gRPC over mutual TLS, peer events); unauthorised and invalid credentials (no token, reader upload, forged, expired, wrong audience or issuer, malformed, Basic); certificate validation (no lab CA, rogue CA, wrong host name, TLS 1.2; peer listener without a client certificate, with a rogue certificate, with a token for another identity) | Authorised: 200/201; every negative case refused (401, 403 or handshake failure) |
-| `../week10/conflict-run.txt` | `scripts/week10-conflict-check.sh` | node-b and node-c at version 5 with different content, arrival b then c and c then b; equivocation tests | node-c's version 5 wins on all three nodes in both orders; equivocation detected in both orders |
-| `../screenshots/*.png` | rendered from the transcripts above | Excerpts copied unchanged | — |
-| `go-checks.txt`, `acceptance-run-1-port-flake.txt` | earlier runs | History, kept unedited | — |
+## Commands actually executed
 
-Racing writes in `acceptance-run.txt`: node-b's write replaced an existing file (HTTP 200), so node-b had already received node-c's version 2 and wrote version 3; version 3 by node-b won everywhere by the higher-version rule. The equal-version rule is shown by the controlled run in `conflict-run.txt`.
+From the submission root, with `secrets/` absent and removed after each run:
 
-No tokens, passwords, real personal data or private keys are in these files. Tokens were written to a private temporary folder and never printed; `secrets/` was deleted after each run.
+```
+bash scripts/week08-compose-check.sh   > evidence/week08/compose-run.txt 2>&1
+bash scripts/week09-security-check.sh  > evidence/week09/compose-secure-run.txt 2>&1
+bash scripts/final-acceptance.sh       > evidence/final/acceptance-run.txt 2>&1   # also runs scripts/week10-conflict-check.sh > evidence/week10/conflict-run.txt
+```
+
+`final-acceptance.sh` runs these from `source/`:
+
+```
+go version; go env GOVERSION GOTOOLCHAIN; go mod verify; go build ./...
+go test ./... ; go test -tags acceptance ./... ; go test -race -tags acceptance ./... -v (counted)
+go test -race ./internal/app -run 'Week0[6-9]|Week10' -v ; go test -race ./...
+go test -race -tags acceptance ./internal/events ./internal/storage -v ; go run ./cmd/eventdemo
+go vet ./... ; gofmt -l . ; sh scripts/check-cw2.sh race
+```
+
+It then runs the secure Compose stack from empty volumes:
+- discovery;
+- security checks;
+- an upload and a 1 MiB transfer checked through the API and on disk;
+- concurrent writes;
+- seed stop and start;
+- restart of node-b;
+- the log search;
+- clean stop and a search for partial files.
+
+## Observed results
+
+| Requirement | Result | Where |
+|---|---|---|
+| Build, ordinary tests, acceptance tests, race tests, race with acceptance | all packages ok; with `-race -tags acceptance -v`: 151 tests and subtests passed, 0 failed, 0 skipped | `acceptance-run.txt`, Go checks |
+| Static analysis, formatting, dependencies | `go vet` no findings; `gofmt -l` no files; `go mod verify` all modules verified. `staticcheck` could not be installed (module proxy blocked) | same |
+| Three healthy nodes | three containers healthy, each with its own ID, volume and certificate | `acceptance-run.txt`, `../week08/compose-run.txt`, `../week09/compose-secure-run.txt` |
+| Authorised requests succeed, unauthorised rejected | writer `PUT` 201, reader `GET` 200; no token 401; reader `PUT` 403; plaintext 400; six invalid tokens 401; rogue CA, wrong host name, TLS 1.2 refused; peer listener refused no or foreign client certificate and a mismatched token | `acceptance-run.txt`, `../week09/compose-secure-run.txt` |
+| Start-up refused without security settings | five settings, each exit 1 or 2 with a message naming it | `../week09/compose-secure-run.txt` |
+| Storage and events | Week 6 and 7 suites with `-race -v` passed; `eventdemo`: 20/20/4 received, 16 drops counted; node-b received node-a's event over the peer listener | `acceptance-run.txt`, `../week09/compose-secure-run.txt` |
+| Peer discovery | each node listed the other two at incarnation 1 | `acceptance-run.txt` |
+| Actual file transfer and hash | `big.bin`, 1,048,576 random bytes uploaded to node-a only: same size and SHA-256 downloaded from all three nodes and computed inside all three volumes | `acceptance-run.txt` |
+| Conflict resolution | version 5 by node-b and node-c in both arrival orders: node-c's copy won on all three, stable, nothing quarantined; equivocation quarantined in both orders; concurrent writes in the final run ended with the same record on all three nodes and stayed stable | `../week10/conflict-run.txt`, `acceptance-run.txt` |
+| One node stops, the others continue | node-a stopped: node-b and node-c dropped it (`expired 1`) and exchanged `f2.txt` | `acceptance-run.txt` |
+| Restart and recovery | node-a came back with incarnation 2, was accepted, and fetched `f2.txt`; node-b restarted with incarnation 2 and kept all files | `acceptance-run.txt` |
+| Clean shutdown | all three logged `shutdown completed` in about 1.05 s and `stopped cleanly`; no `.tmp-*` file in any volume; 0 credential strings in the logs | `acceptance-run.txt` |
+
+The images in `../screenshots/` are excerpts of these transcripts, rendered without edits. `go-checks.txt` and `acceptance-run-1-port-flake.txt` are earlier runs kept unedited as history; the flake was a test-port clash that was fixed before these runs.
+
+## Design decision and alternative
+
+The final checks are scripts, not manual steps, so every transcript is complete and repeatable, and each run starts from empty volumes and new certificates. The alternative, recording screenshots by hand, would be quicker but cannot show that the same commit produced every result.
+
+## Remaining limitations
+
+All nodes ran on one host with locally built base images, so the runs say nothing about separate machines or real network loss. A pass means that no failure was seen in these runs; the race detector covers only the interleavings that happened.
+
+## Sources and AI-use disclosure
+
+Supplied CW2 final integration guide and check script. Generative AI tools helped write the scripts and this record. Every value above was copied from the transcripts after the runs, and no transcript was edited.
+
+No tokens, passwords, real personal data or private keys are in these files.

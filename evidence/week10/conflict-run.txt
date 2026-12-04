@@ -1,4 +1,4 @@
-Date: 2026-12-04T15:39:23Z  Commit: 6f92e44073616d3ccbc0fb48238ef5462334d818
+Date: 2026-12-04T16:47:44Z  Commit: 49a0abd0c07aacee8f93d6d47c3445a4d5b2d754
 working tree clean outside evidence/ (the transcripts being written)
 
 $ go env GOVERSION
@@ -16,9 +16,9 @@ $ docker compose -p cw2-conflict -f compose.secure.yaml build
  Image cw2-conflict-node-b Building 
  Image cw2-conflict-node-c Building 
  Image cw2-conflict-node-a Building 
- Image cw2-conflict-node-a Built 
  Image cw2-conflict-node-b Built 
  Image cw2-conflict-node-c Built 
+ Image cw2-conflict-node-a Built 
 built
 
 ################ Run A: arrival order node-b then node-c
@@ -85,7 +85,7 @@ node-a <- node-b same.txt version 5 writer node-b e662176502359ca9
 node-a <- node-c same.txt version 5 writer node-c 929dbd483c4b69ec
 
 $ docker compose -p cw2-conflict -f compose.secure.yaml stop
- Container cw2-conflict-node-a-1 Stopped 
+ Container cw2-conflict-node-c-1 Stopped 
 
 ################ Run B: arrival order node-c then node-b
 
@@ -150,7 +150,7 @@ node-b <- node-c same.txt version 5 writer node-c 929dbd483c4b69ec
 node-a <- node-c same.txt version 5 writer node-c 929dbd483c4b69ec
 
 $ docker compose -p cw2-conflict -f compose.secure.yaml stop
- Container cw2-conflict-node-c-1 Stopped 
+ Container cw2-conflict-node-b-1 Stopped 
 
 $ docker compose -p cw2-conflict -f compose.secure.yaml down -v
 ok
@@ -171,19 +171,19 @@ $ go test ./internal/app ./internal/syncstate -run 'EqualVersionFive|SameWriterS
     tiebreak_test.go:95: after node-b arrived         node-a: version 5 writer node-c sha256 929dbd483c4b69ec content "content written by node-c at version 5\n"
     tiebreak_test.go:95: after node-b arrived         node-b: version 5 writer node-c sha256 929dbd483c4b69ec content "content written by node-c at version 5\n"
     tiebreak_test.go:95: after node-b arrived         node-c: version 5 writer node-c sha256 929dbd483c4b69ec content "content written by node-c at version 5\n"
---- PASS: TestWeek10_EqualVersionFiveWriterTieBreakBothOrders (4.72s)
+--- PASS: TestWeek10_EqualVersionFiveWriterTieBreakBothOrders (4.73s)
     --- PASS: TestWeek10_EqualVersionFiveWriterTieBreakBothOrders/arrival_node-b_then_node-c (2.36s)
-    --- PASS: TestWeek10_EqualVersionFiveWriterTieBreakBothOrders/arrival_node-c_then_node-b (2.36s)
+    --- PASS: TestWeek10_EqualVersionFiveWriterTieBreakBothOrders/arrival_node-c_then_node-b (2.37s)
     tiebreak_test.go:127: held (5, node-c, d28c9763333bef6a), offered (5, node-c, 7060fbcde8600913): error "same writer and version disagree: eq.txt version 5 by node-c", fetched false, file now "node-c version 5, content X\n", quarantined 1
     tiebreak_test.go:127: held (5, node-c, 7060fbcde8600913), offered (5, node-c, d28c9763333bef6a): error "same writer and version disagree: eq.txt version 5 by node-c", fetched false, file now "node-c version 5, content Y\n", quarantined 1
 --- PASS: TestWeek10_SameWriterSameVersionDifferentContentIsEquivocation (0.01s)
 PASS
-ok  	example.edu/6cc545/cw1/internal/app	4.733s
+ok  	example.edu/6cc545/cw1/internal/app	4.752s
     order_test.go:90: held node-b v5, received node-c v5 -> keep node-c v5
     order_test.go:90: held node-c v5, received node-b v5 -> keep node-c v5
     order_test.go:98: held node-c v5 cccc..., received node-c v5 dddd... -> conflicts 1 err <nil>
     order_test.go:98: held node-c v5 dddd..., received node-c v5 cccc... -> conflicts 1 err <nil>
 --- PASS: TestEqualVersionFiveTieBreakAndEquivocation (0.00s)
 PASS
-ok  	example.edu/6cc545/cw1/internal/syncstate	0.004s
+ok  	example.edu/6cc545/cw1/internal/syncstate	0.007s
 done

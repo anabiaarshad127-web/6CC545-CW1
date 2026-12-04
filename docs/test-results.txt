@@ -42,8 +42,8 @@ Results in this document reflect the commands executed during this verification 
 
 #  CW2 — Test Results (final)
 
-Environment: Linux amd64, gcc 13.3 (CGO_ENABLED=1). Go 1.24.7 for the table below; the final run `evidence/final/acceptance-run.txt` repeats every suite with Go 1.26.8 and the committed go.mod, then the three-container checks (Docker 29.9.3, Compose v5.7.1, locally built base images: see `evidence/final/container-environment.md`). All passed.
-Commit: tag `final-cw2`.
+Environment: Linux amd64, gcc 13.3 (CGO_ENABLED=1), go1.25.1 with GOTOOLCHAIN=local on the host and in the build image, Docker Engine 29.9.3, Compose v5.7.1, locally built base images (`evidence/final/container-environment.md`).
+Code commit of every result below: 49a0abd (tag `final-cw2` adds only these records). Recorded 2026-12-04.
 
 | Command (from `source/`) | Result |
 |---|---|
@@ -51,9 +51,20 @@ Commit: tag `final-cw2`.
 | `go build ./...` | ok |
 | `go test ./... -count=1 -timeout 60s` | all packages ok |
 | `go test -tags acceptance ./... -count=1 -timeout 60s` | all packages ok |
+| `go test -race -tags acceptance ./... -count=1 -timeout 120s -v` | all packages ok; 151 tests and subtests passed, 0 failed, 0 skipped |
 | `go test -race ./... -count=1 -timeout 120s` | all packages ok, no race reported |
-| `go test -race -tags acceptance ./... -count=1 -timeout 120s` | all packages ok, 146 tests passed, 0 failed |
+| `go test -race ./internal/app -run 'Week0[6-9]|Week10' -count=1 -v` | every Week 6 to 10 node test passed |
+| `go test -race -tags acceptance ./internal/events ./internal/storage -count=1 -v` | every Week 6 and 7 contract and added test passed |
+| `go run ./cmd/eventdemo` | 20 events, capacity 4: subscribers A and B 20 each, slow subscriber 4, 16 drops counted, publish after close refused |
 | `go vet ./...` | no findings |
 | `gofmt -l .` | no files |
+| `staticcheck` | not run: could not be installed (Go module proxy blocked on the build machine) |
 
-Full output: `evidence/final/go-checks.txt`. Per-requirement summary: `docs/acceptance-matrix.md`.
+| Container check (from the submission root) | Result |
+|---|---|
+| `scripts/week08-compose-check.sh` | image built, `test` target passed in the image, three healthy nodes with their own IDs and volumes, gRPC by service name, stopped peer gives `remote_unavailable`, data kept after stop/start and down/up |
+| `scripts/week09-security-check.sh` | TLS 1.3 only; 401 for missing and six invalid tokens; 403 for a reader write; rogue CA, wrong host name and TLS 1.2 refused; mutual TLS between nodes; start-up refused for five missing settings; 0 credential strings in logs |
+| `scripts/final-acceptance.sh` | discovery on three nodes; 1 MiB file identical (size and SHA-256) through every API and in every volume; seed stopped, expired and recovered with incarnation 2; restart keeps data; clean stop in about 1.05 s, no partial files |
+| `scripts/week10-conflict-check.sh` | version 5 on node-b and node-c: node-c's copy wins in both arrival orders on all three nodes; equivocation quarantined in both orders |
+
+Full output: `evidence/final/acceptance-run.txt`, `evidence/week08/compose-run.txt`, `evidence/week09/compose-secure-run.txt`, `evidence/week10/conflict-run.txt`. Per-requirement summary: `docs/acceptance-matrix.md`. Earlier runs kept as history: `evidence/final/go-checks.txt` (Go 1.24.7), `evidence/final/acceptance-run-1-port-flake.txt` (Go 1.26.8).
