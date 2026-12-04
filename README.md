@@ -190,7 +190,7 @@ go run ./cmd/eventdemo                                        # two fast subscri
 cd ..
 ```
 
-The whole assessed scenario is scripted. Each script refuses to run if `secrets/` already exists, and creates and uses its own tokens:
+The whole assessed scenario is scripted. Run the scripts in a clone of the repository, so that each transcript records the commit it tested. Each script refuses to run if `secrets/` already exists, and creates and uses its own tokens:
 
 ```bash
 docker compose -f compose.secure.yaml down; rm -rf secrets   # the scripts create their own secrets
