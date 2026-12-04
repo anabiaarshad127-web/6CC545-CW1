@@ -16,6 +16,7 @@ test -z "$(git status --porcelain -- . ':(exclude)evidence')" && echo "working t
 
 echo; echo "################ Go checks (CW2-RT0, AT1, AT2, AT4-AT7 package and node tests)"
 cd source
+TMPV=$(mktemp); trap 'rm -f "$TMPV"' EXIT
 step go version; go version
 step "go env GOVERSION GOTOOLCHAIN"; go env GOVERSION GOTOOLCHAIN | tr '\n' ' '; echo; grep -E '^(go|toolchain) ' go.mod
 step go env GOOS GOARCH CGO_ENABLED CC; go env GOOS GOARCH CGO_ENABLED CC | tr '\n' ' '; echo
@@ -23,7 +24,7 @@ step go mod verify; go mod verify
 step go build ./...; go build ./... && echo ok
 step "go test ./... -count=1 -timeout 60s"; go test ./... -count=1 -timeout 60s 2>&1 | grep -E '^(ok|FAIL|---|panic)'
 step "go test -tags acceptance ./... -count=1 -timeout 60s"; go test -tags acceptance ./... -count=1 -timeout 60s 2>&1 | grep -E '^(ok|FAIL|---|panic)'
-step "go test -race -tags acceptance ./... -count=1 -timeout 120s"; go test -race -tags acceptance ./... -count=1 -timeout 120s 2>&1 | grep -E '^(ok|FAIL|---|panic|WARNING: DATA RACE)'
+step "go test -race -tags acceptance ./... -count=1 -timeout 120s -v   # package lines, then the count of tests and subtests"; go test -race -tags acceptance ./... -count=1 -timeout 120s -v > "$TMPV" 2>&1; grep -E '^(ok|FAIL|panic|WARNING: DATA RACE)' "$TMPV"; echo "tests and subtests: $(grep -c -- '--- PASS' "$TMPV") passed, $(grep -c -- '--- FAIL' "$TMPV") failed, $(grep -c -- '--- SKIP' "$TMPV") skipped"
 step "go test -race ./internal/app -run 'Week0[6-9]|Week10' -count=1 -v"; go test -race ./internal/app -run 'Week0[6-9]|Week10' -count=1 -v 2>&1 | grep -E '^\s*(--- |ok|FAIL)'
 step "go test -race ./... -count=1 -timeout 120s"; go test -race ./... -count=1 -timeout 120s 2>&1 | grep -E '^(ok|FAIL|---|panic|WARNING: DATA RACE)'
 step "go test -race -tags acceptance ./internal/events ./internal/storage -count=1 -v   # Week 6 bus, Week 7 store"; go test -race -tags acceptance ./internal/events ./internal/storage -count=1 -v 2>&1 | grep -E '^\s*(--- |ok|FAIL)'
@@ -44,11 +45,12 @@ if [ -e secrets ]; then echo "secrets/ exists: move it away (devcert never overw
 # folder (0700) protects the files on the host.
 step "(cd source && go run ./cmd/devcert -out ../secrets)"; (cd source && go run ./cmd/devcert -out ../secrets); chmod 700 secrets
 umask 077
-tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+tmp=$(mktemp -d); trap 'rm -rf "$tmp" "$TMPV"' EXIT
 for r in reader writer; do (cd source && go run ./cmd/devtoken -key ../secrets/jwt.key -role $r -sub student -ttl 15m) > "$tmp/$r"; printf 'Authorization: Bearer %s\n' "$(cat "$tmp/$r")" > "$tmp/h$r"; done
 echo "(reader and writer tokens issued into a private temp folder; not printed)"
 step "$C config --quiet"; $C config --quiet && echo valid
-step "docker compose down; $C up --build -d"; docker compose down >/dev/null 2>&1; $C up --build -d
+step "docker compose down; $C down -v   # empty volumes, as on a fresh checkout"; docker compose down >/dev/null 2>&1; $C down -v >/dev/null 2>&1; docker volume ls -q | grep -c "^cw2-secure_" | sed "s/^/cw2-secure volumes left: /"
+step "$C up --build -d"; $C up --build -d
 healthy() { [ "$($C ps --format '{{.Health}}' | grep -c '^healthy$')" -eq "$1" ]; }
 wait_healthy() { for _ in $(seq 1 60); do healthy "$1" && { echo "ok: $1 healthy"; return 0; }; sleep 2; done; echo "FAILED: not healthy"; $C ps; return 1; }
 wait_healthy 3
@@ -68,7 +70,7 @@ step "reader PUT (403)"; curl -s -o /dev/null -w '%{http_code}\n' $CA $R -X PUT 
 step "peer listener from inside node-a without a client certificate (must fail)"; $C exec -T node-a /app/probe -url https://node-b:9444/v1/peer/hello -ca /run/secrets/ca.crt; echo "probe exit $?"
 
 echo; echo "################ CW2-AT5: membership"
-echo "(volumes data-a/b/c persist between runs, so files and incarnations from earlier runs appear; version numbers come from each node's Lamport clock)"
+echo "(volumes were empty at the start of this run; version numbers come from each node's Lamport clock, so they can jump by more than one)"
 sleep 5; for x in a b c; do mem $x; done
 
 echo; echo "################ CW2-AT6: verified transfer and conflict decisions"

@@ -1,66 +1,134 @@
-# CW2 evidence record — Week 10
+# CW2 evidence record: Week 10, peer-to-peer systems and final integration
 
-Student number: (to be added)
-Week and task: Week 10, Tasks 10.1 to 10.8 (CW2-AT5, CW2-AT6, CW2-AT7); the final matrix is `docs/acceptance-matrix.md`
-Immutable tag and full commit hash: `week10` (hash: `git rev-parse week10`)
-Date/time and timezone: 2026-12-02, Asia/Karachi (UTC+05:00)
-OS, architecture, go version, CGO_ENABLED, C compiler: linux/amd64, go1.24.7, CGO_ENABLED=1, gcc 13.3.0 (build machine)
-Docker/Compose versions and image digest where relevant: Container runs: Docker Engine 29.9.3, Compose v5.7.1, with locally built base images because Docker Hub was unreachable (`evidence/final/container-environment.md`).
+| Field | Value |
+|---|---|
+| Week | Week 10, Tasks 10.1 to 10.8 (CW2-AT5, CW2-AT6, CW2-AT7); final matrix in `docs/acceptance-matrix.md` |
+| Repository URL | private repository named in `repository.txt` |
+| Immutable tags | `week10` (annotated); final integration `final-cw2` (see `repository.txt`) |
+| Commit hash | `week10`: `6d3e5ae382e7570b9e66b421eecd6d93e47c58b9`; the code commit of the final runs is given in `evidence/final/evidence-record.md` |
+| Go version / OS | go1.24.7 linux/amd64, CGO_ENABLED=1, gcc 13.3.0 for the checkpoint suites and the process run (2026-12-02, Asia/Karachi). Final and container runs: go1.25.1 linux/amd64, Docker Engine 29.9.3, Compose v5.7.1 |
+| Protocol Buffers compiler | protoc 36.2 (`v7.36.2` in the generated-file headers), protoc-gen-go v1.36.6, protoc-gen-go-grpc v1.5.1. Not installed on the CW2 build machine. For that reason the Week 10 version metadata travels as JSON on the peer listener, and the `.proto` file was not changed |
+| Evidence files | `test-output.txt`, `local-three-nodes-cluster.txt`, `conflict-run.txt`; final integration in `evidence/final/acceptance-run.txt` |
 
-## Contracts (Task 10.1)
+## Commands actually executed
 
-`docs/api-and-protocols.md`, "Week 10": enrolled identities (allow-list, URI SAN), bounds (64 KiB and 32 candidates per announcement, 4096 records and 2 MiB per catalogue, 128 identities), message shapes, durable state files, the (Version, WriterID) order with logical versions only, and the reconciliation steps. `docs/threat-model.md` lists the added threats.
+From `source/`, on the checkpoint (`test-output.txt`):
 
-## Exact commands and working directory
+```
+sh scripts/check-cw2.sh smoke
+go test -tags acceptance ./internal/membership ./internal/transfer ./internal/syncstate -count=1 -timeout 60s -v
+go test -race -tags acceptance ./internal/membership ./internal/transfer ./internal/syncstate -count=1 -timeout 60s
+go test -race ./internal/app -run Week10 -count=1 -v
+go test ./... -count=1 -timeout 60s
+go test -race -tags acceptance ./... -count=1 -timeout 120s
+go vet ./...
+gofmt -l .
+```
 
-From `source/`: smoke, the supplied membership, transfer and syncstate acceptance tests with and without `-race`, the Week 10 node tests with `-race -v`, the full ordinary and `-race -tags acceptance` suites, `go vet`, `gofmt -l` (`test-output.txt`). From a scratch folder: three real secure nodes with default timings, configured like `compose.secure.yaml` on 127.0.0.1 (`local-three-nodes-cluster.txt`).
+Three secure processes (`local-three-nodes-cluster.txt`):
 
-## Observed output
+```
+three nodes with the compose.secure.yaml variables on 127.0.0.1 (default heartbeat and TTL)
+GET /v1/membership on each node (reader token); PUT f1.txt on node-a; sha256sum f1.txt
+stop node-a; PUT f2.txt on node-b; cat data-a/state/node.json; start node-a; cat data-a/state/node.json
+curl ... /v1/peer/announce with an old announcement; with node-b's certificate claiming node-c
+curl ... /v1/peer/catalog without a client certificate; with a token for another subject
+concurrent PUT same.txt on node-b and node-c; 20 parallel uploads; SIGTERM to all three
+find data-* -name ".tmp-*"; grep -c -E "eyJ|Bearer|PRIVATE KEY" node-*.log
+```
 
-- Supplied tests: `TestMembershipReplayExpiryRestart`, `TestIdentityAndCapacity`, `TestDeterministicOrdering`, `TestInconsistentVersionRejected`, `TestPlanDownloadsWinnersOnly`, `TestPlanRejectsDuplicateNames`, `TestVerifiedFetchAndTamper`, `TestRejectWrongDestinationAndRedirect` pass, also with `-race`.
-- Added package tests: rejected announcements change nothing and do not poison watermarks; lower incarnation is a replay; expiry at exactly the TTL by local time; detached snapshots; restore validation that never lowers a watermark; the same winner for four arrival orders; plan validation (digest, version 0, writer, name) and conflicts reported separately; `NextVersion` overflow; transfer rejects userinfo, fragment, empty host, bad name, size and digest with zero server contact; short, long and lying responses leave the old file and no temporary file; cancellation is bounded and nothing partial is listed; the caller's client is not modified.
-- Added node tests (real nodes, generated PKI):
-  - three nodes reach full membership from seeds; a file written on node-a reaches node-b and node-c with the same bytes and version record (1, node-a); after node-a (the seed) stops, node-b and node-c expire it and still exchange a new file; node-a restarts with incarnation 2, is accepted and catches up; later anti-entropy rounds fetch nothing more;
-  - two isolated nodes write the same name (version 1 each); once connected both keep node-b's bytes (larger writer ID) and stay stable; a later write on node-a gets version 2 and wins on node-b;
-  - announcements: same and older sequence 409, another identity 403, 33 candidates 400, over 64 KiB 400; replays for longer than the TTL do not keep the peer live; the next real sequence is accepted; after a restart the old sequence is still 409 and a new incarnation is 200;
-  - start-up refuses a corrupt `node.json`, a `node.json` of another node, a missing `node.json` beside other state, zero watermarks and a malformed `versions.json`;
-  - corrupt, truncated, extra-byte, no-length-extra, error-status and redirect transfers each fail with the committed file, the version and the folder unchanged; a cancelled transfer returns in under 2 s with the old file kept; the good transfer then installs bytes and version;
-  - two remote proposals in both completion orders end with version 5; the second download does not start while the first owns the name; a local write racing a remote version 9 waits and becomes version 10;
-  - an equivocation is not fetched, keeps the local file and is quarantined and persisted;
-  - restart rules: an unchanged file keeps its version, a file changed while stopped gets a new local version.
-- Live run (`local-three-nodes-cluster.txt`): every node listed the other two, each join logged as a direct authenticated announcement; `f1.txt` (`a9fdb3c6…379d`) had the same SHA-256 on all three nodes and record (1, node-a); node-a stopped, node-b and node-c expired it and node-c received `f2.txt` from node-b; `node.json` went from incarnation 1 to 2 across the restart, node-b and node-c listed node-a with incarnation 2, and node-a fetched `f2.txt`. An old announcement (incarnation 1, sequence 1) got 409 and the replay counter rose to 1; node-b's certificate claiming node-c got 403; the peer catalogue refused a client without a certificate (curl exit 56) and a token for another subject (403). Concurrent writes of `same.txt` on node-b and node-c converged on all three to node-c's copy at version 3 (equal versions, larger writer ID), and stayed so after two more rounds with unchanged counters. 20 parallel uploads then SIGTERM to all three: shutdown completed in about 1.1 s on each, no `.tmp-` files, no credential strings in logs.
+Conflict runs in containers (`conflict-run.txt`, `bash scripts/week10-conflict-check.sh`, project `cw2-conflict`, new volumes for each run):
 
-Pass / fail / not run: pass for the Go suites, the process run and the container run in `evidence/final/acceptance-run.txt` (membership by service name, identical SHA-256 on three containers, a stable conflict decision, stopping and starting the seed with incarnation 2, a restarted node-b keeping its data, no `.tmp-` files in any volume, clean stop in about 1.1 s).
+```
+docker compose -p cw2-conflict -f compose.secure.yaml build; ... down -v
+up -d node-b alone, 5 writes of same.txt, stop;  up -d node-c alone, 5 writes, stop;  up -d node-a (empty)
+Run A: start node-b, then node-c.  Run B: start node-c, then node-b.  Two more anti-entropy rounds; decisions in the logs
+go test ./internal/app ./internal/syncstate -run 'EqualVersionFive|SameWriterSameVersion' -count=1 -v
+```
 
-## Interpretation and limits
+Final integration (`evidence/final/acceptance-run.txt`, `bash scripts/final-acceptance.sh`): every Go suite, then three secure containers from empty volumes:
+- membership on each node;
+- an upload and a 1 MiB random file;
+- `curl` downloads from every node;
+- `sha256sum` inside each volume;
+- concurrent writes;
+- `docker compose stop node-a` / `start node-a` / `restart node-b`;
+- the log search;
+- `docker compose stop`, then a search for `.tmp-*` in each volume and `down`.
 
-- Expiry means no acceptable message within the TTL; a partitioned but running peer looks the same as a stopped one.
-- Convergence assumes that peers eventually communicate, run the same rule, and persist their state; it is eventual, not immediate, and it is not consensus. An enrolled node can still publish false versions of its own files.
-- The conflict rule may discard a concurrent edit. Deletion is not modelled.
-- Per-name locking holds one name during its transfer; the 30 s transfer deadline bounds the wait.
-- Shutdown takes about 1 s because the HTTP/2 peer listener waits for its GOAWAY exchange; it is bounded by the node timeout.
+The script then runs the conflict script above.
+
+## Observed results
+
+**Discovery and communication.**
+- From their seeds (a→b, b→c, c→a), every node listed the other two in `/v1/membership`.
+- Each join was logged as a direct authenticated announcement on the mutual-TLS peer listener.
+- In the final run each node shows the other two with their incarnations.
+
+**Stopped or expired peers.**
+- With node-a stopped, node-b and node-c dropped it from their member lists after the 4 s TTL, and their `expired` counter became 1.
+- They kept working without the seed: node-b's new file `f2.txt` reached node-c with the same SHA-256.
+- Replaying old announcements for longer than the TTL did not keep a peer alive (T).
+
+**A restarted node restores its membership.**
+- `node.json` went from incarnation 1 to 2 across a restart (process run). In the final run node-a's incarnation went up by one.
+- node-b and node-c accepted node-a's new incarnation, and node-a fetched `f2.txt`, which it had missed.
+- A restarted node-b kept its files and came back with a higher incarnation.
+- An old announcement (incarnation 1, sequence 1) got 409 and the replay counter rose.
+
+**An actual file is transferred.** This was checked by content, not metadata. In the final run, `big.bin` (1,048,576 random bytes) was uploaded only to node-a. Each node then fetched it over the authenticated peer channel, checked it and committed it:
+- `curl` downloads from all three nodes returned 1,048,576 bytes with the source's SHA-256;
+- `sha256sum` and `stat` inside each Docker volume (`/data/files/big.bin`) gave the same size and digest on disk;
+- `f1.txt` and the process-run file had the same SHA-256 on all three nodes.
+
+**The transfer protocol refuses bad data.** The receiver takes the expected size and digest from the authenticated catalogue and rejects each of these:
+- corrupt, truncated, extra-byte and redirect responses;
+- error status;
+- a wrong destination.
+
+In each case the committed file, the version and the folder stayed unchanged, and no temporary file was left. A cancelled transfer returned within 2 s with the old file kept (T).
+
+**Conflict resolution.** The policy has three rules:
+1. The higher logical version wins.
+2. With equal versions, the larger writer ID wins.
+3. The same writer and version with different content is an equivocation, which is quarantined and not fetched.
+
+**The same winner in either arrival order.** `conflict-run.txt` gave node-b and node-c version 5 of `same.txt` with different content:
+- Run A (node-b arrives first): node-a first installed node-b's copy, then replaced it with node-c's.
+- Run B (node-c arrives first): node-b replaced its own copy with node-c's.
+
+Both runs ended with version 5 by node-c on all three nodes, with nothing quarantined and no change after two more rounds. The tests `TestWeek10_EqualVersionFiveWriterTieBreakBothOrders`, `TestEqualVersionFiveTieBreakAndEquivocation` and `TestWeek10_SameWriterSameVersionDifferentContentIsEquivocation` passed. In the final run, concurrent writes of `same.txt` on node-b and node-c ended with the same record on all three nodes and stayed stable for two more rounds.
+
+**Failure, recovery and clean shutdown.**
+- With node-a stopped, node-b and node-c went on working, and node-a caught up after it started again.
+- After `docker compose stop`, all three nodes logged `shutdown completed in` about 1.1 s and `stopped cleanly`.
+- No volume held a `.tmp-*` file.
+- The logs held 0 credential strings.
+- In the process run, 20 parallel uploads followed by SIGTERM gave the same result.
 
 ## Design decision and alternative
 
-Version metadata travels in a JSON catalogue on the mutual-TLS peer listener, not in the gRPC message, because the Protocol Buffers file cannot be regenerated on this machine (no `protoc`) and generated code is never edited by hand. Per-name ownership is held through the transfer (the simple design in the guide); the alternative, a staged download followed by a conditional commit, would shorten the lock but needs a new store API.
+Version metadata travels in a JSON catalogue on the mutual-TLS peer listener, not in the gRPC message, because `protoc` was not available to regenerate the gRPC code and generated code is never edited by hand. The version is a logical (Lamport) counter, not wall-clock time, so a clock difference between containers cannot change the winner.
 
-## Build environment
+Per-name ownership is held during a transfer, so a local write and a remote install of the same name cannot interleave; the 30 s transfer deadline bounds the wait. The alternative was a staged download followed by a conditional commit. It would shorten the lock, but it needs a new store API.
 
-Go 1.24.7 with gcc for the process run; the final checks used Go 1.26.8 and Docker (see `evidence/final/container-environment.md`). `go.mod` unchanged this week.
+Anti-entropy (comparing catalogues every round) was chosen over relying on event notifications alone, because a missed event is then repaired on the next round.
 
-## AI/source acknowledgement
+## Remaining limitations
 
-Supplied Week 10 pack (membership, transfer, syncstate contracts and tests); Lamport, "Time, Clocks, and the Ordering of Events in a Distributed System" (1978) for the logical counter; Demers et al., "Epidemic Algorithms for Replicated Database Maintenance" (1987) for anti-entropy; Go `net/http` client and server documentation. I received partial support from AI with this week's work and checked the code and results myself.
+- Expiry means no acceptable message within the TTL. A partitioned but running peer looks the same as a stopped one.
+- Convergence is eventual, not consensus. It assumes that peers eventually talk to each other and run the same rule. An enrolled node can still publish false versions of its own files.
+- The conflict rule keeps one version and may discard a concurrent edit. Deletion is not modelled.
+- Membership is a full list, which suits a three-node lab. A large cluster would need gossip with partial views.
+- Shutdown takes about 1 s because the HTTP/2 peer listener waits for its GOAWAY exchange. This is bounded by the node timeout.
+
+## Sources and AI-use disclosure
+
+- Supplied Week 10 pack: membership, transfer and syncstate contracts and tests.
+- Lamport (1978), "Time, Clocks, and the Ordering of Events in a Distributed System".
+- Demers et al. (1987), "Epidemic Algorithms for Replicated Database Maintenance".
+- Go `net/http` client and server documentation.
+
+Generative AI tools helped with parts of this week's code, scripts and wording. I checked every suggestion with the tests above, with the two arrival orders in containers, and by computing SHA-256 myself on the downloaded files and inside the volumes. A reviewer asked for the version-5 case in both orders and for a check of content on disk, and both were added after that feedback.
 
 No tokens, passwords, real personal data or private keys are in this record.
-
-## Rerun after review: conflict policy at version 5 (commit c3d693e, Go 1.25.1)
-
-Policy: (1) the higher logical version wins; (2) with equal versions the larger writer ID wins (node-c > node-b); (3) the same writer and version with different content is an equivocation.
-
-- Containers (`conflict-run.txt`, `scripts/week10-conflict-check.sh`, new volumes for each run): node-b and node-c each wrote `same.txt` five times while isolated. Both held version 5: node-b `e662176502359ca9…`, node-c `929dbd483c4b69ec…`.
-  - Run A, node-b arrives first: node-a installed node-b's version 5, then node-c's version 5 when node-c joined. All three nodes ended with version 5 by node-c, with nothing quarantined and no change in two more rounds.
-  - Run B, node-c arrives first: node-a installed node-c's version 5. When node-b joined, node-b replaced its own copy with node-c's. All three nodes ended with version 5 by node-c.
-- Go tests (`-v` output at the end of `conflict-run.txt`): `TestWeek10_EqualVersionFiveWriterTieBreakBothOrders` covers the same scenario with real processes, in both orders. `TestEqualVersionFiveTieBreakAndEquivocation` is the planner-level test.
-- Equivocation: `TestWeek10_SameWriterSameVersionDifferentContentIsEquivocation`. node-a held (5, node-c, X) and was offered (5, node-c, Y), then the same test ran in the reverse order. Both times the result was `ErrEquivocation`, nothing was fetched, the held copy stayed and one quarantine record was kept.
-- Earlier results stay as recorded and agree with the policy. Isolated node-a and node-b at version 1 kept node-b's copy (rule 2). The older process run ended with node-c's copy at equal version 3 (rule 2). The racing writes in the final run ended with version 3 by node-b, because node-b's write came after it had seen node-c's version 2 (rule 1).

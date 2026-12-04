@@ -16,7 +16,7 @@ RUN CGO_ENABLED=0 go build -trimpath -o /out/probe ./cmd/probe
 FROM build AS test
 RUN CGO_ENABLED=1 go test -race ./... -count=1 -timeout 60s
 
-# Feature target: EXPECTED TO FAIL until student TODOs and wiring are complete.
+# Feature target: the CW2 acceptance tests with the race detector.
 FROM build AS acceptance
 RUN CGO_ENABLED=1 go test -race -tags acceptance ./... -count=1 -timeout 120s
 

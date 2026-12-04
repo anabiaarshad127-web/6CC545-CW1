@@ -39,6 +39,7 @@ echo "(reader and writer tokens issued with cmd/devtoken into a private temp fol
 step "docker compose down   # the cleartext stack must not run beside the secure one"; docker compose down >/dev/null 2>&1
 step "$C config --quiet"; $C config --quiet && echo "compose.secure.yaml valid"
 $C config | grep -E 'SECURITY_MODE|PEER_SEEDS|PEER_ALLOWLIST|127.0.0.1:844' | sort | uniq -c
+step "$C down -v   # empty volumes, as on a fresh checkout"; $C down -v >/dev/null 2>&1; echo "cw2-secure volumes left: $(docker volume ls -q | grep -c '^cw2-secure_')"
 step "$C up --build -d"; $C up --build -d
 wait_healthy 3
 step "$C ps"; $C ps --format 'table {{.Service}}\t{{.State}}\t{{.Health}}\t{{.Ports}}'

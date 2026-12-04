@@ -34,6 +34,7 @@ step "3. real node: APP_PACKAGE=./cmd/node"
 export APP_PACKAGE=./cmd/node
 step docker compose config --quiet; docker compose config --quiet && echo "compose file valid"
 docker compose config | grep -E 'APP_PACKAGE|NODE_ID|PEER_SEEDS|127.0.0.1:808'
+step "docker compose down -v   # empty volumes, as on a fresh checkout"; docker compose down -v >/dev/null 2>&1; echo "cw2-lab volumes left: $(docker volume ls -q | grep -c '^cw2-lab_')"
 step docker compose up --build -d; docker compose up --build -d
 wait_healthy 3
 step docker compose ps; docker compose ps --format 'table {{.Service}}\t{{.State}}\t{{.Health}}\t{{.Ports}}'

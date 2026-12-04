@@ -1,423 +1,255 @@
-# CW1 — Distributed Applications and Web Services
+# CW2: decentralised three-node file service (Distributed Applications)
 
-## Project overview
+A Go node that stores files with verified integrity, publishes events, and runs as three equal peers in Docker Compose. In the secure profile:
+- clients use HTTPS with JWT roles;
+- nodes talk to each other over mutual TLS;
+- nodes discover each other from seeds and copy each other's files, checked by size and SHA-256;
+- conflicts are settled by a fixed rule.
 
-This repository contains my cumulative coursework project for the Distributed Applications and Web Services module. The application has been developed through five weekly checkpoints.
+After start-up there is no coordinator. The CW1 features (REST status, peer registry, TCP/UDP messages, gRPC metadata) are still part of the same node.
 
-The project includes node configuration, HTTP health and status endpoints, peer registration, file metadata catalogues, TCP and UDP messaging, and gRPC communication using Protocol Buffers to request metadata from a remote node.
+Every command below was run on the submitted code. Results are in `evidence/` (see "Evidence and documents" at the end).
 
-This project is a coursework prototype for demonstrating distributed application concepts. It exchanges file metadata rather than transferring actual file contents.
+## 1. Required software
 
-## Repository
-
-
-To clone the repository, run:
-
-```bash
-git clone
-```
-
-If the repository has already been cloned, open a terminal in the existing project directory.
-
-## Project structure
-
-- `source/` — Go application source code, tests, scripts and test data.
-- `repository.txt` — Repository information and final checkpoint reference.
-- `cw1-commentary.pdf` — Technical commentary for the coursework.
-- `implementation-log.md` — Development decisions, testing and AI-use records.
-- `evidence/week01/evidence-record.md` — Week 1 checkpoint evidence.
-- `evidence/week02/evidence-record.md` — Week 2 checkpoint evidence.
-- `evidence/week03/evidence-record.md` — Week 3 checkpoint evidence.
-- `evidence/week04/evidence-record.md` — Week 4 checkpoint evidence.
-- `evidence/week05/evidence-record.md` — Week 5 checkpoint evidence.
-- `evidence/final-integration/evidence-record.md` — Final integration evidence.
-- `evidence/week06/evidence-record.md` — Week 6 checkpoint evidence (CW2).
-- `evidence/week07/evidence-record.md` — Week 7 checkpoint evidence (CW2).
-- `evidence/week08/evidence-record.md` — Week 8 checkpoint evidence (CW2).
-- `Dockerfile`, `compose.yaml`, `.dockerignore`, `.env.example` — Week 8 deployment (from the supplied Week 8 pack).
-- `docs/deployment.md` — Compose layout, ports, volumes and health check.
-- `scripts/` — Repeatable Docker checks, run from the submission root.
-- `docs/architecture.png` — Architecture diagram.
-- `docs/api-and-protocols.md` — HTTP API, messaging and gRPC documentation.
-- `docs/test-results.txt` — Recorded test results.
-- `source/docs/week01-design-note.md` — Week 1 design note.
-- `source/docs/week03-architecture.md` — Week 3 architecture documentation.
-- `source/NOTICE_CW2.md`, `source/docs/cw2-integration.md`, `source/docs/evidence-record-cw2.md`, `source/scripts/check-cw2.sh` — Supplied CW2 teaching material (overlay notice, integration guide, evidence template, check script).
-
-Check that all assessment-required files are present in the submission package before submitting.
-
-## Prerequisites
-
-For building and testing, you need:
-
-- Go 1.25.0 or a compatible later version.
-- A terminal with shell support.
-- A supported operating system.
-
-The project has been tested on macOS. The recorded environment and results are described in the coursework evidence.
-
-The generated Protocol Buffers files are included in the project. The `protoc` compiler and Go protobuf generators are required only if the generated files need to be recreated.
-
-## Build and test
-
-From the repository root, enter the Go module directory:
-
-```bash
-cd source
-```
-
-Build the application:
-
-```bash
-go build ./...
-```
-
-Run the test suite:
-
-```bash
-go test ./... -count=1 -timeout 30s
-```
-
-Run the tests with the race detector:
-
-```bash
-go test -race ./... -count=1 -timeout 30s
-```
-
-Check the code:
-
-```bash
-go vet ./...
-```
-
-Verify the Go modules:
-
-```bash
-go mod verify
-```
-
-Run the project check script:
-
-```bash
-sh scripts/check.sh
-```
-
-The check script runs the build, tests and static checks specified in the script. It does not replace the separate race-detector and module-verification commands.
-
-Refer to `docs/test-results.txt` for recorded results. Run the commands again against the checkout being submitted if you need to verify its current state.
-
-## Running the nodes
-
-Start each node in a separate terminal. Run the commands below from the repository root.
-
-**Terminal 1 — Node A**
-
-```bash
-sh source/scripts/run-node-a.sh
-```
-
-**Terminal 2 — Node B**
-
-```bash
-sh source/scripts/run-node-b.sh
-```
-
-The scripts build and start the nodes using their configured settings. Keep both terminals open while testing.
-
-Both nodes use loopback addresses for local testing.
-
-| Service | Node A | Node B |
+| Software | Why | Version used for the evidence |
 |---|---|---|
-| HTTP | `127.0.0.1:8081` | `127.0.0.1:8082` |
-| TCP | `127.0.0.1:8181` | `127.0.0.1:8182` |
-| UDP | `127.0.0.1:8281` | `127.0.0.1:8282` |
-| gRPC | `127.0.0.1:9091` | `127.0.0.1:9092` |
+| Docker Engine or Docker Desktop with Compose v2 | builds the image and runs the three nodes | Engine 29.9.3, Compose v5.7.1 |
+| Go 1.25 or later (`source/go.mod` says `go 1.25.0`) | runs the tests and the two lab tools `devcert` and `devtoken` on the host | go1.25.1 linux/amd64 |
+| `curl`, `sha256sum` (macOS: `shasum -a 256`), a POSIX shell | requests and checks | curl 8, coreutils |
+| C compiler (only for `go test -race`) | the race detector needs cgo | gcc 13.3 |
 
-## Checking node health
+Go dependencies (`google.golang.org/grpc`, `google.golang.org/protobuf`, `github.com/golang-jwt/jwt/v5`) are pinned in `source/go.mod` and `source/go.sum` and are downloaded by Go. The generated Protocol Buffers files are committed, so `protoc` is needed only to change `files.proto` (`source/scripts/generate.sh`).
 
-With both nodes running, open a third terminal, navigate to your cloned repository, and enter the `source/` directory. Replace the example path below with the actual location of your repository.
+Run every command from the submission root (the folder that holds `compose.secure.yaml` and `source/`) unless a step says otherwise.
+
+## 2. Configuration
 
 ```bash
-cd /path/to/-CW1/source
+cp .env.example .env
 ```
 
-Replace `/path/to/-CW1` with the actual location of your project.
+`.env` holds no secrets. It sets the build images and the program to build:
 
-Check Node A:
+| Variable | Default | Meaning |
+|---|---|---|
+| `GO_IMAGE` | `golang:1.27.3-bookworm` | build stage (compiles `cmd/node` and `cmd/probe`, runs the image test target) |
+| `RUNTIME_IMAGE` | `debian:bookworm-slim` | runtime stage; the node runs as user 65532 on a read-only root filesystem |
+| `APP_PACKAGE` | `./cmd/node` | the real node (`./cmd/deploycheck` only checks Docker plumbing) |
 
-```bash
-go run ./cmd/request -url http://127.0.0.1:8081/healthz
-```
+If Docker Hub cannot be reached, point the two image variables at local images. The evidence was recorded that way, with `cw2-local/go:1.25.1-noble` and `cw2-local/runtime:noble` (see `evidence/final/container-environment.md`).
 
-Check Node B:
+Each node is configured only from outside, through the environment in `compose.secure.yaml`:
+- identity: `NODE_ID`;
+- listeners: `HTTP_ADDR` (client HTTPS 8443), `GRPC_ADDR` (9443), `PEER_HTTP_ADDR` (peer mutual TLS 9444);
+- advertised addresses: `*_ADVERTISE`;
+- storage: `DATA_DIR=/data` on its own volume;
+- seeds: `PEER_SEEDS`, a ring a→b→c→a;
+- trust: `PEER_ALLOWLIST`, `SECURITY_MODE=required`, the certificate, key, CA and JWT key paths under `/run/secrets`, `JWT_ISSUER=cw2-lab` and `JWT_AUDIENCE=cw2-api`.
 
-```bash
-go run ./cmd/request -url http://127.0.0.1:8082/healthz
-```
+Host ports: node-a `127.0.0.1:8441`, node-b `8442`, node-c `8443`. The peer and gRPC ports are reachable only on the Compose network. `docs/api-and-protocols.md` lists every variable.
 
-A successful health request returns HTTP 200 and a JSON response containing the node identity and an `ok` status.
+## 3. Certificates and tokens
 
-## HTTP endpoints
-
-The application provides the following endpoints:
-
-| Endpoint | Purpose |
-|---|---|
-| `/healthz` | Checks node health and reports its identity. |
-| `/v1/status` | Reads or updates the simulated node status. |
-| `/v1/files` | Lists local file metadata. From Week 6, `POST` registers one metadata record and publishes `file.added`. |
-| `/v1/peers` | Lists or registers peers. |
-| `/v1/messages` | Reads messages accepted by the node. |
-| `/v1/remote-files` | Requests file metadata from a registered peer using gRPC. |
-| `/v1/events` | Week 6: recent events and event counters (`?kind=` filters). |
-| `/v1/files/{name}` | Week 7: upload (`PUT`) or download (`GET`) file content when `-data` is set. |
-
-Check Node A's health:
+Create a new lab CA, three node certificates and a JWT key. `devcert` refuses to overwrite an existing folder, and `secrets/` is ignored by Git and Docker:
 
 ```bash
-curl -i http://127.0.0.1:8081/healthz
-```
-
-List local file metadata:
-
-```bash
-curl -i http://127.0.0.1:8081/v1/files
-```
-
-Read the current status:
-
-```bash
-curl -i http://127.0.0.1:8081/v1/status
-```
-
-Update the status to degraded:
-
-```bash
-curl -i -X POST \
-  http://127.0.0.1:8081/v1/status \
-  -H 'Content-Type: application/json' \
-  --data '{"status":"degraded"}'
-```
-
-The status endpoint accepts `healthy` and `degraded`. Invalid requests are rejected according to the API contract in `docs/api-and-protocols.md`.
-
-## Peer registration and remote metadata
-
-Run these commands from the `source/` directory while both nodes are running.
-
-Register Node B with Node A:
-
-```bash
-curl -i -X POST \
-  http://127.0.0.1:8081/v1/peers \
-  -H 'Content-Type: application/json' \
-  --data-binary @testdata/peer-b.json
-```
-
-A successful registration returns HTTP 201.
-
-List registered peers:
-
-```bash
-curl -i http://127.0.0.1:8081/v1/peers
-```
-
-Request remote file metadata:
-
-```bash
-curl -i \
-  'http://127.0.0.1:8081/v1/remote-files?peer_id=node-b'
-```
-
-When the peer is registered and its gRPC service is available, the remote metadata request returns HTTP 200. The recorded test data includes filenames such as `diagram.txt` and `notes.txt`.
-
-Registering a duplicate peer returns HTTP 409 with a `duplicate_peer` error. If the remote gRPC service is unavailable, the request may return HTTP 503.
-
-## TCP and UDP messaging
-
-The project includes an IPC client for testing TCP and UDP communication. Run the following command from the `source/` directory while Node B is running.
-
-Send a TCP message to Node B:
-
-```bash
-go run ./cmd/ipcclient \
-  -network tcp \
-  -target 127.0.0.1:8182 \
-  -id node-a \
-  -text "hello from node-a" \
-  -request demo-tcp
-```
-
-For UDP, change `-network tcp` to `-network udp` and use a different request ID.
-
-The client waits for an acknowledgement. Successful communication depends on the target node being available and reachable. UDP does not guarantee delivery or ordering.
-
-Read messages accepted by Node B:
-
-```bash
-curl -i http://127.0.0.1:8082/v1/messages
-```
-
-The message inbox keeps a limited recent history in memory. Messages are not stored permanently.
-
-## Events (Week 6)
-
-Each node has one in-memory event bus with a bounded queue per subscriber. Two consumers, an audit logger and a counter, receive every event. Start two nodes that notify each other over the CW1 TCP transport:
-
-```bash
-cd source
-go run ./cmd/node -id node-b -http 127.0.0.1:8082 -tcp 127.0.0.1:7002 -notify 127.0.0.1:7001
-go run ./cmd/node -id node-a -http 127.0.0.1:8081 -tcp 127.0.0.1:7001 -notify 127.0.0.1:7002
-```
-
-Register a metadata record on node A and look at the events on both nodes:
-
-```bash
-curl -s -X POST http://127.0.0.1:8081/v1/files -H 'Content-Type: application/json' \
-  --data '{"name":"notes.txt","size":22,"sha256":"11056dff69c8468787e89fffbd6fae9622d57995d0a2a92161206b274521a2bc","modified_unix":1764633600}'
-curl -s http://127.0.0.1:8081/v1/events
-curl -s http://127.0.0.1:8082/v1/events
-```
-
-Node A shows `file.added` and node B shows `peer.file.added` with the same ID and origin. Delivery policy: a full subscriber queue drops the new event for that subscriber only (counted as `queue_dropped`); a peer that does not answer is tried three times with a 2 s deadline each and then counted as `forward_dropped`. The bus is not durable and does not guarantee exactly-once delivery. `go run ./cmd/eventdemo` shows a slow subscriber next to two fast ones. The full contract is in `docs/api-and-protocols.md`.
-
-Run the Week 6 checks from `source/`:
-
-```bash
-sh scripts/check-cw2.sh smoke
-sh scripts/check-cw2.sh acceptance
-sh scripts/check-cw2.sh race
-```
-
-## File storage (Week 7)
-
-Start a node with its own data folder:
-
-```bash
-cd source
-go run ./cmd/node -id node-a -http 127.0.0.1:8081 -grpc 127.0.0.1:9091 -data ../data-a -max-file-bytes 1048576
-```
-
-Upload with the expected size and SHA-256, then download and compare:
-
-```bash
-printf 'synthetic file\n' > hello.txt
-curl -s -X PUT -H "X-Content-SHA256: $(sha256sum hello.txt | cut -c1-64)" \
-  --data-binary @hello.txt http://127.0.0.1:8081/v1/files/hello.txt
-curl -s http://127.0.0.1:8081/v1/files/hello.txt -o downloaded.txt
-sha256sum hello.txt downloaded.txt
-curl -s http://127.0.0.1:8081/v1/files
-```
-
-On macOS use `shasum -a 256` instead of `sha256sum`. A bad name returns 400, a file over the limit 413, and a digest that does not match the bytes 422; nothing is stored in those cases and no event is published. `-data` cannot be combined with `-seed`.
-
-## Three nodes with Docker Compose (Week 8)
-
-Requirements: Docker Desktop or Docker Engine with Compose v2, through the module's approved route. Run from the submission root (the folder with `compose.yaml` and `source/`), not from `source/`:
-
-```bash
-cp .env.example .env            # APP_PACKAGE=./cmd/node; GO_IMAGE pins the build image
-docker compose config --quiet   # structural check
-docker compose up --build -d
-docker compose ps               # wait until all three are healthy
-curl -s http://127.0.0.1:8081/healthz
-curl -s http://127.0.0.1:8082/healthz
-curl -s http://127.0.0.1:8083/healthz
-curl -s 'http://127.0.0.1:8081/v1/remote-files?peer_id=node-b'
-docker compose down             # keeps the volumes; down -v deletes them
-```
-
-Each node reports its own ID and registers its seed (`/v1/peers`). To check Docker plumbing first, run with `APP_PACKAGE=./cmd/deploycheck`; that probe is setup evidence only. `scripts/week08-compose-check.sh` runs the whole Week 8 check (probe, image tests, three nodes, a remote call, isolation, stop and restart, persistence) and writes `evidence/week08/compose-run.txt`. Configuration variables and rules are in `docs/api-and-protocols.md`; the layout is in `docs/deployment.md`.
-
-## Secure deployment with TLS, JWT and mutual TLS (Week 9)
-
-Use the standalone `compose.secure.yaml`; never merge it with `compose.yaml`. From the submission root:
-
-```bash
-docker compose down                                  # stop the cleartext stack first
-(cd source && go run ./cmd/devcert -out ../secrets)  # new private folder; never committed
+(cd source && go run ./cmd/devcert -out ../secrets)
 chmod 700 secrets
-docker compose -f compose.secure.yaml config --quiet
-docker compose -f compose.secure.yaml up --build -d
-curl --cacert secrets/ca.crt https://localhost:8441/healthz
-umask 077
-(cd source && go run ./cmd/devtoken -key ../secrets/jwt.key -role reader -sub student -ttl 5m) > /tmp/tok
-printf 'Authorization: Bearer %s\n' "$(cat /tmp/tok)" > /tmp/hdr   # header file: the token stays off the command line
-curl --cacert secrets/ca.crt -H @/tmp/hdr https://localhost:8441/v1/peers
 ```
 
-Do not paste token output into evidence or chat. `cmd/request` can also send it from a file: `go run ./cmd/request -url https://localhost:8441/v1/files -ca ../secrets/ca.crt -token-file /tmp/tok`. Reader tokens can read; writer tokens can also upload. `scripts/week09-security-check.sh` runs the whole secure check and writes `evidence/week09/compose-secure-run.txt`. Roles, routes and errors are in `docs/api-and-protocols.md` (Week 9); the threat model is `docs/threat-model.md`.
-
-## Membership and synchronisation (Week 10)
-
-With `compose.secure.yaml` the three nodes find each other from their seeds, announce themselves every second over mutual TLS, and copy each other's files. Using the token header file from the previous section:
+Issue short-lived tokens into a private temporary folder. Never print or paste them:
 
 ```bash
-curl --cacert secrets/ca.crt -H @/tmp/hdr https://localhost:8441/v1/membership   # live members and incarnation
-curl --cacert secrets/ca.crt -H @/tmp/hdr https://localhost:8442/v1/sync         # versions, quarantine, counters
-docker compose -f compose.secure.yaml stop node-a    # node-b and node-c continue
-docker compose -f compose.secure.yaml start node-a   # returns with a new incarnation and catches up
+umask 077
+TOK=$(mktemp -d)
+for r in reader writer; do
+  (cd source && go run ./cmd/devtoken -key ../secrets/jwt.key -role $r -sub student -ttl 15m) > "$TOK/$r"
+  printf 'Authorization: Bearer %s\n' "$(cat "$TOK/$r")" > "$TOK/h$r"
+done
 ```
 
-`scripts/final-acceptance.sh` runs every Go check and the whole three-container scenario and writes `evidence/final/acceptance-run.txt`. Rules and formats are in `docs/api-and-protocols.md` (Week 10).
+`reader` may read. `writer` may read and upload. A token lasts at most 15 minutes; run the loop again when it expires.
 
-## Regenerating Protocol Buffers files
+## 4. Build the image
 
-Regenerate the Go bindings only if the Protocol Buffers definitions have changed and the generated files need updating.
+```bash
+docker compose -f compose.secure.yaml config --quiet && echo valid
+docker compose -f compose.secure.yaml build
+```
 
-The generation script is located at `source/scripts/generate.sh`. It requires `protoc` and the relevant Go generators to be available as specified by the project.
+The `Dockerfile` is multi-stage. Two optional targets run the tests inside the build image:
+- `docker build --target test .` runs `go test -race ./...`;
+- `--target acceptance` runs it with `-tags acceptance`.
 
-From the repository root, run:
+`docker build` does not read `.env`. With local images, add `--build-arg GO_IMAGE=<your Go image>` to these two commands.
+
+## 5. Start the three nodes
+
+```bash
+docker compose down                                   # the cleartext lab stack must not run at the same time
+docker compose -f compose.secure.yaml up -d
+docker compose -f compose.secure.yaml ps              # wait until all three show "healthy" (about 10 s)
+```
+
+Each container has its own name on the network, its own volume (`cw2-secure_data-a`, `-b`, `-c`) and its own certificate.
+
+## 6. Check node health
+
+```bash
+for p in 8441 8442 8443; do curl -s --cacert secrets/ca.crt https://localhost:$p/healthz; echo; done
+```
+
+Expected: `{"node_id":"node-a","status":"ok"}`, then node-b and node-c. `/healthz` is the only route that needs no token. The Compose health check runs `/app/probe -ca` inside each container.
+
+## 7. Authorised and rejected requests
+
+```bash
+printf 'hello from the README\n' > /tmp/readme.txt
+H=$(sha256sum /tmp/readme.txt | cut -c1-64)
+# writer upload -> 201 (200 if the file already existed)
+curl -s -w ' HTTP %{http_code}\n' --cacert secrets/ca.crt -H @"$TOK/hwriter" -X PUT \
+  -H "X-Content-SHA256: $H" --data-binary @/tmp/readme.txt https://localhost:8441/v1/files/readme.txt
+# reader download and list -> 200
+curl -s --cacert secrets/ca.crt -H @"$TOK/hreader" https://localhost:8441/v1/files/readme.txt
+curl -s --cacert secrets/ca.crt -H @"$TOK/hreader" https://localhost:8441/v1/files; echo
+# rejected: no token -> 401, reader upload -> 403, wrong digest -> 422, plaintext -> 400, no lab CA -> curl exit 60
+curl -s -o /dev/null -w '%{http_code}\n' --cacert secrets/ca.crt https://localhost:8441/v1/files
+curl -s -o /dev/null -w '%{http_code}\n' --cacert secrets/ca.crt -H @"$TOK/hreader" -X PUT \
+  -H "X-Content-SHA256: $H" --data-binary @/tmp/readme.txt https://localhost:8441/v1/files/x.txt
+curl -s -o /dev/null -w '%{http_code}\n' --cacert secrets/ca.crt -H @"$TOK/hwriter" -X PUT \
+  -H "X-Content-SHA256: $(printf other | sha256sum | cut -c1-64)" --data-binary @/tmp/readme.txt https://localhost:8441/v1/files/y.txt
+curl -s -o /dev/null -w '%{http_code}\n' http://localhost:8441/healthz
+curl -s https://localhost:8441/healthz; echo "curl exit $?"
+```
+
+## 8. Peer communication
+
+```bash
+# live members, incarnations and expiry counters
+curl -s --cacert secrets/ca.crt -H @"$TOK/hreader" https://localhost:8441/v1/membership; echo
+# peers by service name
+curl -s --cacert secrets/ca.crt -H @"$TOK/hreader" https://localhost:8442/v1/peers; echo
+# node-c asks node-a over gRPC with mutual TLS
+curl -s --cacert secrets/ca.crt -H @"$TOK/hreader" 'https://localhost:8443/v1/remote-files?peer_id=node-a'; echo
+# node-a's upload arrived as a peer event
+curl -s --cacert secrets/ca.crt -H @"$TOK/hreader" 'https://localhost:8442/v1/events?kind=peer.file.added'; echo
+```
+
+Every node lists the other two. Each node announces itself every second, and a member that is silent for 4 s expires.
+
+## 9. Transfer a file and verify it
+
+Upload 1 MiB of random bytes to node-a only. After a few seconds, every node holds the same bytes:
+
+```bash
+head -c 1048576 /dev/urandom > /tmp/big.bin
+H=$(sha256sum /tmp/big.bin | cut -c1-64); echo "source   $H"
+curl -s -o /dev/null -w 'PUT %{http_code}\n' --cacert secrets/ca.crt -H @"$TOK/hwriter" -X PUT \
+  -H "X-Content-SHA256: $H" --data-binary @/tmp/big.bin https://localhost:8441/v1/files/big.bin
+sleep 10
+for p in 8441 8442 8443; do
+  curl -s --cacert secrets/ca.crt -H @"$TOK/hreader" https://localhost:$p/v1/files/big.bin -o /tmp/got.bin
+  echo "port $p  $(wc -c < /tmp/got.bin) bytes  $(sha256sum /tmp/got.bin | cut -c1-64)"
+done
+for n in node-a node-b node-c; do docker compose -f compose.secure.yaml exec -T $n sha256sum /data/files/big.bin; done
+curl -s --cacert secrets/ca.crt -H @"$TOK/hreader" https://localhost:8443/v1/sync; echo   # version and writer per file
+```
+
+The three downloads and the three files on disk must show 1,048,576 bytes and the source digest. node-b and node-c fetched the file from node-a over the mutual-TLS peer listener. They took the expected size and digest from node-a's authenticated catalogue and committed the file only after both matched.
+
+Conflicts follow three rules:
+1. The higher logical version wins.
+2. With equal versions, the larger writer ID wins.
+3. The same writer and version with different content is quarantined.
+
+`bash scripts/week10-conflict-check.sh` demonstrates this with version 5 on node-b and node-c in both arrival orders.
+
+Failure and recovery:
+
+```bash
+docker compose -f compose.secure.yaml stop node-a      # node-b and node-c expire node-a and keep working
+sleep 6; curl -s --cacert secrets/ca.crt -H @"$TOK/hreader" https://localhost:8442/v1/membership; echo
+docker compose -f compose.secure.yaml start node-a     # returns with a higher incarnation and catches up
+```
+
+## 10. Run the tests
+
+From `source/`:
 
 ```bash
 cd source
-sh scripts/generate.sh
+go mod verify
+go build ./...
+go test ./... -count=1 -timeout 60s                          # CW1 regression and CW2 unit/integration tests
+go test -tags acceptance ./... -count=1 -timeout 60s          # adds the supplied CW2 acceptance tests
+go test -race ./... -count=1 -timeout 120s
+go test -race -tags acceptance ./... -count=1 -timeout 120s
+go vet ./... && gofmt -l .                                    # gofmt prints nothing when every file is formatted
+go run ./cmd/eventdemo                                        # two fast subscribers and one slow one
+cd ..
 ```
 
-Review any generated changes and run the build and test commands afterwards. Regeneration is not necessary for normal application use.
+The whole assessed scenario is scripted. Each script refuses to run if `secrets/` already exists, and creates and uses its own tokens:
 
-## Troubleshooting
+```bash
+docker compose -f compose.secure.yaml down; rm -rf secrets   # the scripts create their own secrets
+bash scripts/week08-compose-check.sh    > evidence/week08/compose-run.txt 2>&1
+bash scripts/week09-security-check.sh   > evidence/week09/compose-secure-run.txt 2>&1; rm -rf secrets
+bash scripts/final-acceptance.sh        > evidence/final/acceptance-run.txt 2>&1; rm -rf secrets
+```
 
-- **A port is already in use:** Check whether another node process is running and stop it before restarting.
-- **A health request fails:** Confirm that the relevant node is running and that the correct HTTP port is being used.
-- **Remote metadata returns HTTP 503:** Check that the peer is registered and its gRPC service is available.
-- **Peer registration returns HTTP 409:** The peer may already be registered. Check the output of `GET /v1/peers`.
-- **The generation script cannot find `protoc`:** Install the required Protocol Buffers compiler and ensure it is available on your `PATH`.
-- **A test-data file cannot be found:** Check that the command is being run from the `source/` directory when it uses a relative path.
+`final-acceptance.sh` runs every Go check, then the three secure containers from empty volumes:
+- discovery;
+- authorised and rejected calls;
+- the 1 MiB transfer checked through the API and on disk;
+- concurrent writes;
+- stopping, restarting and recovering a node;
+- the log search for credentials;
+- clean shutdown;
+- then the conflict script.
 
-## Cleanup
+It takes about four minutes.
 
-To stop the nodes, press `Ctrl+C` in Terminal 1 and Terminal 2.
+## 11. Stop and clean up
 
-If a port remains occupied, check for a node process that has not stopped before starting the application again. Do not terminate unrelated processes.
+```bash
+docker compose -f compose.secure.yaml stop     # SIGTERM; each node logs "stopped cleanly" in about 1 s
+docker compose -f compose.secure.yaml down     # removes containers and network, keeps the volumes
+docker compose -f compose.secure.yaml down -v  # also deletes the three volumes (all stored files)
+rm -rf secrets "$TOK" /tmp/readme.txt /tmp/big.bin /tmp/got.bin
+```
 
-## Safety and limitations
+## 12. Known limitations
 
-- The supplied node scripts bind services to loopback addresses for local testing. They are not configured for public deployment.
-- TLS, JWT and mutual TLS are enforced only with `SECURITY_MODE=required` (`compose.secure.yaml`). The loopback scripts and `compose.yaml` (`insecure-lab`) are unauthenticated and for the closed lab only.
-- Outside the Week 10 cluster profile, peer registration and metadata catalogues are held in memory. In the cluster profile, file content, versions, the incarnation and replay watermarks persist under `DATA_DIR`.
-- The message inbox is held in memory and is cleared when the node stops.
-- The CW1 `/v1/remote-files` call returns metadata only; content moves between nodes through the Week 10 verified transfer.
-- Remote metadata requests depend on the selected peer and its gRPC service being available.
-- Outside secure mode the gRPC `requester_id` does not prove the requester's identity; in secure mode it must equal the caller's certificate identity.
-- UDP delivery is not guaranteed.
-- This project is a coursework prototype and should not be treated as a production-ready file-sharing service.
+- The JWT key is shared (HS256, fixed by the supplied contract). Any node, or anyone who reads `jwt.key`, can mint a writer token. There is no revocation and no rate limit on failed logins.
+- Certificates come from the lab tool `devcert` (CA 7 days, nodes 48 hours), not a managed PKI.
+- Synchronisation is eventual, not consensus. The conflict rule keeps one version and can discard a concurrent edit. Deletes are not replicated.
+- Membership is a full list, which suits a three-node lab but would need gossip with partial views at scale. A partitioned node looks the same as a stopped one.
+- Events are in memory and at most once per subscriber; the five-second anti-entropy round repairs a missed event.
+- Version metadata is exchanged as JSON on the peer listener, because `protoc` was not available to regenerate the gRPC code.
+- `compose.yaml` and the `source/scripts/run-node-*.sh` scripts are the unauthenticated closed-lab profiles from Weeks 1 to 8. Use them only on loopback or a private network.
+- The evidence was recorded with locally built base images and Go 1.25.1. `staticcheck` could not be installed (Go module proxy blocked), so `go vet` and `gofmt` were the static checks.
 
-## Further documentation
+## Other ways to run the node
 
-See the following files for more information:
+- **Cleartext lab profile (Week 8):** `docker compose up --build -d`, then `curl -s http://127.0.0.1:8081/healthz` (8082, 8083 for the other nodes), then `docker compose down`. No authentication; volumes `cw2-lab_data-*`.
+- **CW1 two-node local run:** `sh source/scripts/run-node-a.sh` and `sh source/scripts/run-node-b.sh` in two terminals. The status, peers, TCP/UDP messages and gRPC metadata routes are described in `docs/api-and-protocols.md` (Weeks 2 to 5).
 
-- `docs/api-and-protocols.md` — API and protocol documentation.
-- `docs/deployment.md` — Compose layouts (cleartext lab and secure).
-- `docs/threat-model.md` — Week 9 assets, trust boundaries, roles and residual risks.
-- `docs/cw2-architecture.png` (source `cw2-architecture.dot`) — CW2 node architecture.
-- `docs/acceptance-matrix.md` — CW2-RT0 and CW2-AT1 to AT7 with evidence files.
-- `report/` — the CW2 report.
-- `docs/test-results.txt` — Recorded test results.
-- `docs/architecture.png` — Architecture diagram.
-- `evidence/week01/` to `evidence/week10/` and `evidence/final/` — Evidence records for the weekly checkpoints.
-- `evidence/final-integration/` — Evidence for final integration.
-- `implementation-log.md` — Implementation history and AI-use disclosure.
-- `source/docs/week01-design-note.md` — Week 1 design note.
-- `source/docs/week03-architecture.md` — Week 3 architecture documentation.
-- `source/NOTICE_CW2.md`, `source/docs/cw2-integration.md`, `source/docs/evidence-record-cw2.md`, `source/scripts/check-cw2.sh` — Supplied CW2 teaching material (overlay notice, integration guide, evidence template, check script).
+## Evidence and documents
+
+| Path | Contents |
+|---|---|
+| `report/cw2-report.pdf` (`.docx`, `.md`) | technical report |
+| `implementation-log.md` | dated log of work, problems, tests, feedback and AI use |
+| `evidence/week06/` … `evidence/week10/` | weekly evidence records and transcripts for each checkpoint tag |
+| `evidence/final/` | final acceptance transcript, toolchain record, final evidence record |
+| `evidence/screenshots/` | excerpts of the transcripts as images |
+| `docs/acceptance-matrix.md` | CW2-RT0 and CW2-AT1 to AT7, each with its evidence location |
+| `docs/cw2-architecture.png` (`.dot`), `docs/deployment.md` | architecture and Compose deployment |
+| `docs/api-and-protocols.md` | routes, messages, configuration, roles and errors |
+| `docs/threat-model.md` | assets, trust boundaries, threats, controls, residual risks |
+| `docs/test-results.txt` | recorded test results |
+| `repository.txt` | private repository and final tag |
+| `evidence/week01/` … `evidence/week05/`, `evidence/final-integration/`, `evidence-record.md`, `docs/architecture.png`, `source/docs/` | CW1 records, kept as submitted |
+| `source/NOTICE.md`, `source/NOTICE_CW2.md`, `source/DEPENDENCIES*.md` | supplied material and third-party dependencies |
