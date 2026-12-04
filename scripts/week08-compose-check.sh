@@ -41,6 +41,7 @@ step docker compose ps; docker compose ps --format 'table {{.Service}}\t{{.State
 for p in 8081 8082 8083; do step "curl -s http://127.0.0.1:$p/healthz"; curl -s http://127.0.0.1:$p/healthz; echo; done
 sleep 3
 step "curl -s http://127.0.0.1:8081/v1/peers   # registered from PEER_SEEDS (node-b:9090)"; curl -s http://127.0.0.1:8081/v1/peers; echo
+step "curl -s http://127.0.0.1:8081/v1/diagnostics   # one snapshot: peers and availability, files, events"; curl -s http://127.0.0.1:8081/v1/diagnostics; echo
 step "curl -s 'http://127.0.0.1:8081/v1/remote-files?peer_id=node-b'   # node-a -> node-b over gRPC by service name"
 curl -s 'http://127.0.0.1:8081/v1/remote-files?peer_id=node-b'; echo
 

@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"os"
 	"sync"
+	"time"
 
 	filesv1 "example.edu/6cc545/cw1/api/files/v1"
 	"example.edu/6cc545/cw1/internal/config"
@@ -147,6 +148,8 @@ func wire(ctx context.Context, c config.Config, mux *http.ServeMux) (*wired, err
 		}
 		cl.routes(mux)
 	}
+	// Final integration: one read-only diagnostic snapshot (reader role in secure mode).
+	mux.HandleFunc("/v1/diagnostics", diagnosticsHandler(c.ID, peers, catalog, hub, cl, time.Now()))
 
 	serviceCtx, cancel := context.WithCancel(ctx)
 	var wg sync.WaitGroup

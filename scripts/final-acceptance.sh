@@ -59,6 +59,7 @@ CA="--cacert secrets/ca.crt"; R="-H @$tmp/hreader"; W="-H @$tmp/hwriter"
 port() { case $1 in a) echo 8441;; b) echo 8442;; c) echo 8443;; esac; }
 mem() { curl -s $CA $R https://localhost:$(port $1)/v1/membership | python3 -c 'import json,sys; v=json.load(sys.stdin); print("node-'$1'", "incarnation", v["incarnation"], "ttl", v["ttl"], "members", [(m["id"], m["incarnation"]) for m in v["members"]], "expired", v["stats"]["expired"])'; }
 syncv() { curl -s $CA $R https://localhost:$(port $1)/v1/sync | python3 -c 'import json,sys; v=json.load(sys.stdin); print("node-'$1'", [(f["name"], f["version"], f["writer_id"], f["sha256"][:12]) for f in v["files"]], "quarantine", len(v["quarantine"]))'; }
+diag() { curl -s $CA $R https://localhost:$(port $1)/v1/diagnostics | python3 -c 'import json,sys; v=json.load(sys.stdin); p=v["peers"]; print("node-'$1'", "peers known", p["known"], "available", p["available"], [(x["id"], x["available"]) for x in p["list"]], "| files", v["files"]["stored"], "| events published", v["events"]["published"], "dropped", v["events"]["dropped"], "| transfers fetched", v["transfers"]["fetched"], "failed", v["transfers"]["failed"], "| expired", v["membership"]["expired"])'; }
 put() { h=$( (sha256sum "$3" 2>/dev/null || shasum -a 256 "$3") | cut -c1-64); curl -s -o /dev/null -w "PUT $2 on node-$1 -> %{http_code}\n" $CA $W -X PUT -H "X-Content-SHA256: $h" --data-binary @"$3" https://localhost:$(port $1)/v1/files/$2; }
 sum() { curl -s $CA $R https://localhost:$(port $1)/v1/files/$2 | (sha256sum 2>/dev/null || shasum -a 256) | cut -c1-64; }
 
@@ -88,10 +89,13 @@ wait "$pb" "$pc"   # explicit PIDs: a bare wait would also wait for the tee abov
 sleep 12
 for x in a b c; do syncv $x; done
 step "again after two anti-entropy rounds (stable)"; sleep 10; for x in a b c; do syncv $x; done
+step "diagnostic snapshot on every node (GET /v1/diagnostics, reader token)"; for x in a b c; do diag $x; done
+step "diagnostics without a token"; curl -s -o /dev/null -w '%{http_code}\n' $CA https://localhost:8441/v1/diagnostics
 
 echo; echo "################ CW2-AT5/AT7: stop the seed, continue, restart with a new incarnation"
 step "$C stop node-a"; $C stop node-a; sleep 6
 for x in b c; do mem $x; done
+for x in b c; do diag $x; done
 printf 'written while node-a is stopped\n' > "$tmp/f2"; put b f2.txt "$tmp/f2"; sleep 8
 echo "node-c f2.txt $(sum c f2.txt)"
 step "$C start node-a"; $C start node-a; wait_healthy 3; sleep 8

@@ -641,6 +641,22 @@ Per-name locking can delay an upload of the same name behind a slow transfer; th
 
 `GET /v1/membership` (reader): incarnation, current sequence, live members with incarnation, sequence and age, candidates, watermarks and counters. `GET /v1/sync` (reader): clock, versioned files, quarantine and counters.
 
+## Final integration — Diagnostic snapshot
+
+`GET /v1/diagnostics` (reader role in secure mode; `GET` and `HEAD` only, other methods get 405) returns one detached JSON snapshot. It contains no tokens, keys or file content.
+
+| Field | Meaning | Source |
+|---|---|---|
+| `node_id`, `uptime_seconds` | identity and time since start | configuration, process clock |
+| `peers.known`, `peers.available`, `peers.list[]` | peers this node knows and whether each is available. In cluster mode a member is available while its last accepted announcement is younger than `MEMBER_TTL` (`last_seen_ms_ago`, `incarnation`); without the cluster it is the registry status from the last contact | membership table / peer registry |
+| `files.stored`, `files.bytes` | committed files and their total size | catalogue rebuilt from the store |
+| `events.published`, `delivered`, `dropped`, `publish_failed` | events accepted by the bus, queue deliveries, drops on full subscriber queues, publishes refused (bus closed) | event hub |
+| `events.forward_sent`, `forward_retried`, `forward_dropped` | peer notifications sent, retried and given up | Forward worker |
+| `membership.*` (cluster mode) | incarnation, candidates, joined, expired, replay_rejected, identity_rejected | membership counters |
+| `transfers.*` (cluster mode) | fetched, failed (transfer rejected or broken; previous file kept), sync_runs, sync_failed, equivocations, quarantined | reconciliation counters |
+
+The same counters remain available in their own views (`/v1/peers`, `/v1/files`, `/v1/events`, `/v1/membership`, `/v1/sync`). Every node also writes structured JSON logs to standard output (`docker compose logs`): events (audit consumer), dropped events, joins, expiries, replays, transfer failures with the reason, start-up refusals and `shutdown completed in …`. `/healthz` stays public and reports local readiness only.
+
 ---
 
 ## Cross-cutting limitations

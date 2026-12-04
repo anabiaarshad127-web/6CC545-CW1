@@ -49,6 +49,7 @@ type eventHub struct {
 	idBase string
 	seq    atomic.Uint64
 
+	published                  atomic.Uint64 // events accepted by the bus (local and inbound)
 	delivered, dropped, failed atomic.Uint64 // publication outcomes
 	fwd                        events.ForwardStats
 
@@ -94,6 +95,7 @@ func (h *eventHub) offer(e events.Event) events.Delivery {
 		h.log.Warn("event not published", "id", e.ID, "kind", e.Kind, "error", err.Error())
 		return d
 	}
+	h.published.Add(1)
 	h.delivered.Add(uint64(d.Delivered))
 	h.dropped.Add(uint64(d.Dropped))
 	if d.Dropped > 0 {
@@ -172,6 +174,7 @@ func (h *eventHub) snapshot(kind string) map[string]any {
 		"events": recent,
 		"stats": map[string]any{
 			"consumed_by_counter": counts,
+			"published":           h.published.Load(),
 			"queue_delivered":     h.delivered.Load(),
 			"queue_dropped":       h.dropped.Load(),
 			"publish_failed":      h.failed.Load(),

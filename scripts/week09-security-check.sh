@@ -74,6 +74,7 @@ echo "token for another audience              -> $(code "$(cat "$tmp/aud")")"
 echo "token from another issuer               -> $(code "$(cat "$tmp/iss")")"
 echo "malformed token                         -> $(code not-a-jwt)"
 echo "Basic instead of Bearer                 -> $(curl -s -o /dev/null -w '%{http_code}' $CA -H 'Authorization: Basic c3R1ZGVudDpwYXNz' https://localhost:8441/v1/files)"
+echo "same valid reader token sent again     -> $(code "$(cat "$tmp/r")")   (limitation: a bearer token can be replayed until it expires; no token ID store)"
 
 echo; echo "################ Certificate validation (client API)"
 (cd source && go run ./cmd/devcert -out "$tmp/rogue") >/dev/null 2>&1 && echo "(a second, untrusted lab CA created in the temp folder)"

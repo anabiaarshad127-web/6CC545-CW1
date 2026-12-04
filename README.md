@@ -138,6 +138,12 @@ curl -s --cacert secrets/ca.crt -H @"$TOK/hreader" 'https://localhost:8442/v1/ev
 
 Every node lists the other two. Each node announces itself every second, and a member that is silent for 4 s expires.
 
+One diagnostic snapshot per node shows the known peers and their availability, stored files, published and dropped events, and fetched and failed transfers (field list in `docs/api-and-protocols.md`, "Diagnostic snapshot"). The structured logs (`docker compose -f compose.secure.yaml logs`) record every event, drop, join, expiry, rejected replay and failed transfer:
+
+```bash
+curl -s --cacert secrets/ca.crt -H @"$TOK/hreader" https://localhost:8442/v1/diagnostics; echo
+```
+
 ## 9. Transfer a file and verify it
 
 Upload 1 MiB of random bytes to node-a only. After a few seconds, every node holds the same bytes:

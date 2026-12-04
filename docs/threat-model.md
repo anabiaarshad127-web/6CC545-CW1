@@ -59,6 +59,7 @@ This covers the secure profile (`SECURITY_MODE=required`, `compose.secure.yaml`)
 | Threat | Control |
 |---|---|
 | A captured announcement is replayed to revive a stopped peer | Durable (incarnation, sequence) watermarks per identity, kept after expiry and across restarts; a replay gets 409 and does not refresh liveness. |
+| A captured client bearer token is replayed | TLS 1.3 on every path keeps tokens off the wire in clear; client tokens live at most 15 minutes and peer tokens 2 minutes; peer tokens are accepted only with the matching client certificate. **Not prevented:** there is no token ID (`jti`) store, so a stolen client token can be reused until it expires (shown in `evidence/week09/compose-secure-run.txt`). |
 | A node vouches for a fake member | Gossip entries are candidates only; membership needs a direct announcement over mutual TLS from that identity. |
 | A peer tricks a node into fetching from an arbitrary URL | Transfers go only to the address of an authenticated live member, https only, exact host match, no redirects. |
 | Corrupt or truncated content | Size and SHA-256 from the version record are enforced by `Store.Put`; failure keeps the previous file and version. |
