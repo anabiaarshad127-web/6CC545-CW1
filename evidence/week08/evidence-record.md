@@ -51,6 +51,7 @@ docker compose up --build -d
 docker compose ps
 curl -s http://127.0.0.1:808{1,2,3}/healthz
 curl -s http://127.0.0.1:8081/v1/peers
+curl -s http://127.0.0.1:8081/v1/diagnostics   (added in the final rerun)
 curl -s 'http://127.0.0.1:8081/v1/remote-files?peer_id=node-b'
 PUT w8.txt to node-a; GET /v1/files on node-b
 docker volume ls; docker inspect (aliases and mounts)
@@ -79,6 +80,7 @@ The base images and their local digests are listed at the top of `compose-run.tx
 - node-a registered node-b from `PEER_SEEDS` (`node-b:9090`).
 - node-a read node-b's catalogue over gRPC by service name (`/v1/remote-files?peer_id=node-b`).
 - A file uploaded to node-a was absent from node-b, because each node has separate storage and Week 8 has no replication yet.
+- In the final rerun, node-a's diagnostic snapshot (`/v1/diagnostics`, added at final integration) reported 1 known and available peer (node-b, `online`), its stored files and its event counters.
 
 **Failure of a peer.** With node-b stopped, node-a's `/healthz` stayed 200, and the remote call failed with 503 `remote_unavailable` in about 3 ms. After node-b started again, the same call worked.
 

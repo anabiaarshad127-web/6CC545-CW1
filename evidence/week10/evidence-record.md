@@ -76,6 +76,10 @@ The script then runs the conflict script above.
 - A restarted node-b kept its files and came back with a higher incarnation.
 - An old announcement (incarnation 1, sequence 1) got 409 and the replay counter rose.
 
+**Missing files are synchronised.** Each anti-entropy round (every 5 s, and after events and joins) compares a peer's versioned catalogue with the local one and plans a download for every record that is missing locally or that beats the local record. node-a, stopped while `f2.txt` was written, fetched it after restarting; in the conflict runs node-a started empty and received `same.txt`. Deletion is not synchronised.
+
+**Diagnostic snapshot.** In the final run `GET /v1/diagnostics` on each node reported 2 known and available peers, 3 stored files, its published and dropped event counts and transfers fetched with 0 failed; after node-a stopped, node-b and node-c reported 1 peer and `expired` 1. Without a token the snapshot returned 401 (`TestFinal_DiagnosticSnapshot` covers the same cases).
+
 **An actual file is transferred.** This was checked by content, not metadata. In the final run, `big.bin` (1,048,576 random bytes) was uploaded only to node-a. Each node then fetched it over the authenticated peer channel, checked it and committed it:
 - `curl` downloads from all three nodes returned 1,048,576 bytes with the source's SHA-256;
 - `sha256sum` and `stat` inside each Docker volume (`/data/files/big.bin`) gave the same size and digest on disk;

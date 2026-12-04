@@ -5,7 +5,7 @@
 | Week | Final integration after Week 10 (CW2-RT0, CW2-AT1 to CW2-AT7) |
 | Repository URL | private repository named in `repository.txt` |
 | Immutable tag | `final-cw2` |
-| Commit hash | code commit of every transcript below: `49a0abd0c07aacee8f93d6d47c3445a4d5b2d754`. the commits after it, up to `final-cw2`, change only these transcripts and the documents written from them (no file under `source/`, `scripts/`, the Dockerfile or the Compose files) |
+| Commit hash | code commit of every transcript below: `5be9dcb516e41da19d82a342a612ce937393559e`. the commits after it, up to `final-cw2`, change only these transcripts and the documents written from them (no file under `source/`, `scripts/`, the Dockerfile or the Compose files) |
 | Go version / OS | go1.25.1 linux/amd64, `GOTOOLCHAIN=local`, CGO_ENABLED=1, gcc 13.3, on the host and in the build image; Docker Engine 29.9.3, Compose v5.7.1 (`container-environment.md`) |
 | Protocol Buffers compiler | protoc 36.2 (`v7.36.2` in the generated-file headers), protoc-gen-go v1.36.6, protoc-gen-go-grpc v1.5.1; generated in CW1 and not regenerated |
 | Date | 2026-12-04, Asia/Karachi (UTC+05:00) |
@@ -44,7 +44,7 @@ It then runs the secure Compose stack from empty volumes:
 
 | Requirement | Result | Where |
 |---|---|---|
-| Build, ordinary tests, acceptance tests, race tests, race with acceptance | all packages ok; with `-race -tags acceptance -v`: 151 tests and subtests passed, 0 failed, 0 skipped | `acceptance-run.txt`, Go checks |
+| Build, ordinary tests, acceptance tests, race tests, race with acceptance | `go test ./...` and `go test -race ./...`: ok for all 15 packages with tests; with `-race -tags acceptance -v`: 152 tests and subtests passed, 0 failed, 0 skipped | `acceptance-run.txt`, Go checks |
 | Static analysis, formatting, dependencies | `go vet` no findings; `gofmt -l` no files; `go mod verify` all modules verified. `staticcheck` could not be installed (module proxy blocked) | same |
 | Three healthy nodes | three containers healthy, each with its own ID, volume and certificate | `acceptance-run.txt`, `../week08/compose-run.txt`, `../week09/compose-secure-run.txt` |
 | Authorised requests succeed, unauthorised rejected | writer `PUT` 201, reader `GET` 200; no token 401; reader `PUT` 403; plaintext 400; six invalid tokens 401; rogue CA, wrong host name, TLS 1.2 refused; peer listener refused no or foreign client certificate and a mismatched token | `acceptance-run.txt`, `../week09/compose-secure-run.txt` |
@@ -55,6 +55,8 @@ It then runs the secure Compose stack from empty volumes:
 | Conflict resolution | version 5 by node-b and node-c in both arrival orders: node-c's copy won on all three, stable, nothing quarantined; equivocation quarantined in both orders; concurrent writes in the final run ended with the same record on all three nodes and stayed stable | `../week10/conflict-run.txt`, `acceptance-run.txt` |
 | One node stops, the others continue | node-a stopped: node-b and node-c dropped it (`expired 1`) and exchanged `f2.txt` | `acceptance-run.txt` |
 | Restart and recovery | node-a came back with incarnation 2, was accepted, and fetched `f2.txt`; node-b restarted with incarnation 2 and kept all files | `acceptance-run.txt` |
+| Observability | `GET /v1/diagnostics` on every node: 2 known and available peers, 3 files, events published and dropped (0), transfers fetched and failed (0); after node-a stopped: 1 peer, `expired` 1; no token 401 | `acceptance-run.txt` |
+| Bearer-token replay (limitation) | the same valid reader token used twice is accepted twice; documented in the threat model | `../week09/compose-secure-run.txt` |
 | Clean shutdown | all three logged `shutdown completed` in about 1.05 s and `stopped cleanly`; no `.tmp-*` file in any volume; 0 credential strings in the logs | `acceptance-run.txt` |
 
 The images in `../screenshots/` are excerpts of these transcripts, rendered without edits. `go-checks.txt` and `acceptance-run-1-port-flake.txt` are earlier runs kept unedited as history; the flake was a test-port clash that was fixed before these runs.

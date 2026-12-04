@@ -1,6 +1,6 @@
 # Environment of the final runs
 
-All final transcripts were recorded on code commit `49a0abd` (`49a0abd0c07aacee8f93d6d47c3445a4d5b2d754`), on 2026-12-04, on a Linux amd64 build machine with Docker Engine 29.9.3 and Docker Compose v5.7.1:
+All final transcripts were recorded on code commit `5be9dcb` (`5be9dcb516e41da19d82a342a612ce937393559e`), on 2026-12-04, on a Linux amd64 build machine with Docker Engine 29.9.3 and Docker Compose v5.7.1:
 `evidence/final/acceptance-run.txt`, `evidence/week08/compose-run.txt`, `evidence/week09/compose-secure-run.txt`, `evidence/week10/conflict-run.txt`.
 
 ## Go toolchain

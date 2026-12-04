@@ -69,6 +69,7 @@ Each item below names the transcript it comes from: P = `local-three-nodes-secur
 - No token: 401 `missing_or_malformed_token` with `WWW-Authenticate: Bearer` (P, C).
 - These tokens all got 401 (C): one signed with another key, an expired one, one for another audience, one from another issuer, a malformed one, and Basic instead of Bearer.
 - In T, empty, garbage and wrong-audience tokens also got 401.
+- Limitation shown deliberately (C, final rerun): the same valid reader token sent a second time is accepted again (200). Bearer tokens carry no identifier that the node records, so a captured token can be replayed until it expires; TLS, the 15-minute client lifetime and certificate-bound two-minute peer tokens reduce this risk but do not remove it.
 
 **Users without the right permission are rejected.**
 - A reader's `PUT` got 403 `insufficient_role`, and the data folder stayed empty (P, C).
@@ -77,6 +78,7 @@ Each item below names the transcript it comes from: P = `local-three-nodes-secur
   - a trusted but not enrolled `node-c` certificate got 403 (T).
 
 **TLS and mutual TLS.**
+- gRPC authentication and authorisation (`TestWeek09_GRPCRejectsUnauthenticatedCallers`, T): the server requires a client certificate from the lab CA, and an interceptor checks every call before the handler: plaintext fails; no token `Unauthenticated`; token subject different from the certificate identity `PermissionDenied`; `requester_id` different from it `PermissionDenied`; the node's own identity `PermissionDenied`; the enrolled identity with its own reader token `OK`. node-c read node-a's catalogue over gRPC with mutual TLS (C).
 - Every network path of the secure profile uses TLS 1.3. Plaintext to the HTTPS port got 400, and `--tls-max 1.2` was refused (C).
 - On the peer listener and on gRPC, both sides present certificates. The node identity is the URI SAN `spiffe://cw2.local/<id>`, checked against the allow-list before any token is sent.
 - `openssl` shows node certificates valid for 48 hours with server and client EKU and SANs `node-a`, `localhost`, `127.0.0.1` and `spiffe://cw2.local/node-a`.

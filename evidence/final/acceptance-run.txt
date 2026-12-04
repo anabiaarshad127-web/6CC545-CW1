@@ -1,4 +1,4 @@
-Date: 2026-12-04T16:44:08Z  Commit: 49a0abd0c07aacee8f93d6d47c3445a4d5b2d754  Tag(s): 
+Date: 2026-12-04T18:35:29Z  Commit: 5be9dcb516e41da19d82a342a612ce937393559e  Tag(s): 
 working tree clean outside evidence/ (the transcripts being written)
 
 ################ Go checks (CW2-RT0, AT1, AT2, AT4-AT7 package and node tests)
@@ -20,119 +20,119 @@ $ go build ./...
 ok
 
 $ go test ./... -count=1 -timeout 60s
-ok  	example.edu/6cc545/cw1/cmd/devcert	0.012s
+ok  	example.edu/6cc545/cw1/cmd/devcert	0.010s
 ok  	example.edu/6cc545/cw1/examples/firstfunction	0.002s
-ok  	example.edu/6cc545/cw1/internal/app	16.789s
+ok  	example.edu/6cc545/cw1/internal/app	18.070s
 ok  	example.edu/6cc545/cw1/internal/config	0.003s
-ok  	example.edu/6cc545/cw1/internal/events	0.482s
-ok  	example.edu/6cc545/cw1/internal/httpapi	0.006s
-ok  	example.edu/6cc545/cw1/internal/ipc	1.919s
+ok  	example.edu/6cc545/cw1/internal/events	0.450s
+ok  	example.edu/6cc545/cw1/internal/httpapi	0.007s
+ok  	example.edu/6cc545/cw1/internal/ipc	1.933s
 ok  	example.edu/6cc545/cw1/internal/membership	0.003s
 ok  	example.edu/6cc545/cw1/internal/model	0.003s
-ok  	example.edu/6cc545/cw1/internal/rpcfiles	0.006s
+ok  	example.edu/6cc545/cw1/internal/rpcfiles	0.008s
 ok  	example.edu/6cc545/cw1/internal/security	0.003s
-ok  	example.edu/6cc545/cw1/internal/state	0.004s
-ok  	example.edu/6cc545/cw1/internal/storage	0.237s
+ok  	example.edu/6cc545/cw1/internal/state	0.005s
+ok  	example.edu/6cc545/cw1/internal/storage	0.239s
 ok  	example.edu/6cc545/cw1/internal/syncstate	0.003s
-ok  	example.edu/6cc545/cw1/internal/transfer	0.165s
+ok  	example.edu/6cc545/cw1/internal/transfer	0.167s
 
 $ go test -tags acceptance ./... -count=1 -timeout 60s
-ok  	example.edu/6cc545/cw1/cmd/devcert	0.007s
+ok  	example.edu/6cc545/cw1/cmd/devcert	0.011s
 ok  	example.edu/6cc545/cw1/examples/firstfunction	0.002s
-ok  	example.edu/6cc545/cw1/internal/app	15.799s
+ok  	example.edu/6cc545/cw1/internal/app	17.952s
 ok  	example.edu/6cc545/cw1/internal/config	0.004s
-ok  	example.edu/6cc545/cw1/internal/events	0.471s
-ok  	example.edu/6cc545/cw1/internal/httpapi	0.004s
-ok  	example.edu/6cc545/cw1/internal/ipc	1.925s
-ok  	example.edu/6cc545/cw1/internal/membership	0.003s
+ok  	example.edu/6cc545/cw1/internal/events	0.470s
+ok  	example.edu/6cc545/cw1/internal/httpapi	0.005s
+ok  	example.edu/6cc545/cw1/internal/ipc	1.927s
+ok  	example.edu/6cc545/cw1/internal/membership	0.005s
 ok  	example.edu/6cc545/cw1/internal/model	0.003s
-ok  	example.edu/6cc545/cw1/internal/rpcfiles	0.012s
-ok  	example.edu/6cc545/cw1/internal/security	0.009s
+ok  	example.edu/6cc545/cw1/internal/rpcfiles	0.008s
+ok  	example.edu/6cc545/cw1/internal/security	0.013s
 ok  	example.edu/6cc545/cw1/internal/state	0.004s
-ok  	example.edu/6cc545/cw1/internal/storage	0.270s
-ok  	example.edu/6cc545/cw1/internal/syncstate	0.003s
-ok  	example.edu/6cc545/cw1/internal/transfer	0.170s
+ok  	example.edu/6cc545/cw1/internal/storage	0.236s
+ok  	example.edu/6cc545/cw1/internal/syncstate	0.004s
+ok  	example.edu/6cc545/cw1/internal/transfer	0.176s
 
 $ go test -race -tags acceptance ./... -count=1 -timeout 120s -v   # package lines, then the count of tests and subtests
-ok  	example.edu/6cc545/cw1/cmd/devcert	1.020s
+ok  	example.edu/6cc545/cw1/cmd/devcert	1.023s
 ok  	example.edu/6cc545/cw1/examples/firstfunction	1.013s
-ok  	example.edu/6cc545/cw1/internal/app	18.858s
-ok  	example.edu/6cc545/cw1/internal/config	1.011s
-ok  	example.edu/6cc545/cw1/internal/events	1.587s
-ok  	example.edu/6cc545/cw1/internal/httpapi	1.018s
-ok  	example.edu/6cc545/cw1/internal/ipc	2.948s
-ok  	example.edu/6cc545/cw1/internal/membership	1.012s
-ok  	example.edu/6cc545/cw1/internal/model	1.012s
-ok  	example.edu/6cc545/cw1/internal/rpcfiles	1.023s
-ok  	example.edu/6cc545/cw1/internal/security	1.047s
-ok  	example.edu/6cc545/cw1/internal/state	1.018s
-ok  	example.edu/6cc545/cw1/internal/storage	1.398s
-ok  	example.edu/6cc545/cw1/internal/syncstate	1.015s
-ok  	example.edu/6cc545/cw1/internal/transfer	1.200s
-tests and subtests: 151 passed, 0 failed, 0 skipped
+ok  	example.edu/6cc545/cw1/internal/app	19.793s
+ok  	example.edu/6cc545/cw1/internal/config	1.014s
+ok  	example.edu/6cc545/cw1/internal/events	1.533s
+ok  	example.edu/6cc545/cw1/internal/httpapi	1.016s
+ok  	example.edu/6cc545/cw1/internal/ipc	2.942s
+ok  	example.edu/6cc545/cw1/internal/membership	1.011s
+ok  	example.edu/6cc545/cw1/internal/model	1.010s
+ok  	example.edu/6cc545/cw1/internal/rpcfiles	1.016s
+ok  	example.edu/6cc545/cw1/internal/security	1.035s
+ok  	example.edu/6cc545/cw1/internal/state	1.013s
+ok  	example.edu/6cc545/cw1/internal/storage	1.377s
+ok  	example.edu/6cc545/cw1/internal/syncstate	1.011s
+ok  	example.edu/6cc545/cw1/internal/transfer	1.204s
+tests and subtests: 152 passed, 0 failed, 0 skipped
 
 $ go test -race ./internal/app -run 'Week0[6-9]|Week10' -count=1 -v
---- PASS: TestWeek10_ThreeNodesMembershipTransferAndSeedLoss (4.65s)
---- PASS: TestWeek10_ConflictingWritersConvergeDeterministically (2.02s)
---- PASS: TestWeek10_AnnouncementReplayIdentityBoundsAndRestart (1.07s)
---- PASS: TestWeek10_StateFailsClosed (0.16s)
-    --- PASS: TestWeek10_StateFailsClosed/missing_node.json (0.03s)
-    --- PASS: TestWeek10_StateFailsClosed/corrupt_watermarks (0.03s)
-    --- PASS: TestWeek10_StateFailsClosed/corrupt_versions (0.04s)
+--- PASS: TestWeek10_ThreeNodesMembershipTransferAndSeedLoss (4.60s)
+--- PASS: TestWeek10_ConflictingWritersConvergeDeterministically (2.04s)
+--- PASS: TestWeek10_AnnouncementReplayIdentityBoundsAndRestart (1.04s)
+--- PASS: TestWeek10_StateFailsClosed (0.15s)
     --- PASS: TestWeek10_StateFailsClosed/corrupt_node.json (0.03s)
     --- PASS: TestWeek10_StateFailsClosed/another_node (0.03s)
---- PASS: TestWeek10_FailedTransfersKeepCommittedFileAndVersion (0.25s)
---- PASS: TestWeek10_ProposalsAndLocalWritesRespectOwnership (0.20s)
+    --- PASS: TestWeek10_StateFailsClosed/missing_node.json (0.03s)
+    --- PASS: TestWeek10_StateFailsClosed/corrupt_watermarks (0.03s)
+    --- PASS: TestWeek10_StateFailsClosed/corrupt_versions (0.03s)
+--- PASS: TestWeek10_FailedTransfersKeepCommittedFileAndVersion (0.26s)
+--- PASS: TestWeek10_ProposalsAndLocalWritesRespectOwnership (0.21s)
     --- PASS: TestWeek10_ProposalsAndLocalWritesRespectOwnership/older_first (0.07s)
-    --- PASS: TestWeek10_ProposalsAndLocalWritesRespectOwnership/newer_first (0.06s)
+    --- PASS: TestWeek10_ProposalsAndLocalWritesRespectOwnership/newer_first (0.07s)
 --- PASS: TestWeek10_EquivocationIsQuarantinedAndPersisted (0.01s)
 --- PASS: TestWeek10_RestartRulesForVersions (0.01s)
 --- PASS: TestWeek08_EnvironmentConfigurationAndPrecedence (0.00s)
 --- PASS: TestWeek08_DeploymentRules (0.00s)
---- PASS: TestWeek08_ThreeNodesSeedsAndLateStart (1.03s)
---- PASS: TestWeek08_PersistenceAndIsolation (0.05s)
---- PASS: TestWeek06_ApplicationEventReachesConsumersAndPeer (0.22s)
+--- PASS: TestWeek08_ThreeNodesSeedsAndLateStart (2.02s)
+--- PASS: TestWeek08_PersistenceAndIsolation (0.04s)
+--- PASS: TestWeek06_ApplicationEventReachesConsumersAndPeer (0.23s)
 --- PASS: TestWeek06_DuplicateNotificationIgnored (0.11s)
---- PASS: TestWeek06_FailedPeerSendIsBoundedAndCounted (0.32s)
+--- PASS: TestWeek06_FailedPeerSendIsBoundedAndCounted (0.33s)
 --- PASS: TestWeek09_ClientAPIRequiresTLSAndRoles (0.10s)
---- PASS: TestWeek09_PeersUseMutualTLSAndBoundIdentity (2.15s)
---- PASS: TestWeek09_GRPCRejectsUnauthenticatedCallers (0.07s)
+--- PASS: TestWeek09_PeersUseMutualTLSAndBoundIdentity (2.16s)
+--- PASS: TestWeek09_GRPCRejectsUnauthenticatedCallers (0.08s)
 --- PASS: TestWeek09_StartupFailsOnIncompleteSecurity (0.01s)
+    --- PASS: TestWeek09_StartupFailsOnIncompleteSecurity/missing_CA (0.00s)
+    --- PASS: TestWeek09_StartupFailsOnIncompleteSecurity/key/cert_mismatch (0.00s)
     --- PASS: TestWeek09_StartupFailsOnIncompleteSecurity/certificate_for_another_node (0.00s)
     --- PASS: TestWeek09_StartupFailsOnIncompleteSecurity/missing_JWT_key (0.00s)
     --- PASS: TestWeek09_StartupFailsOnIncompleteSecurity/short_JWT_key (0.00s)
-    --- PASS: TestWeek09_StartupFailsOnIncompleteSecurity/missing_CA (0.00s)
-    --- PASS: TestWeek09_StartupFailsOnIncompleteSecurity/key/cert_mismatch (0.00s)
 --- PASS: TestWeek07_UploadDownloadAndOneCatalogue (0.02s)
 --- PASS: TestWeek07_RejectedUploadsPublishNothing (0.02s)
 --- PASS: TestWeek07_ConcurrentUploadsThroughTheNode (0.04s)
---- PASS: TestWeek10_EqualVersionFiveWriterTieBreakBothOrders (4.98s)
-    --- PASS: TestWeek10_EqualVersionFiveWriterTieBreakBothOrders/arrival_node-b_then_node-c (2.44s)
-    --- PASS: TestWeek10_EqualVersionFiveWriterTieBreakBothOrders/arrival_node-c_then_node-b (2.54s)
+--- PASS: TestWeek10_EqualVersionFiveWriterTieBreakBothOrders (4.97s)
+    --- PASS: TestWeek10_EqualVersionFiveWriterTieBreakBothOrders/arrival_node-b_then_node-c (2.47s)
+    --- PASS: TestWeek10_EqualVersionFiveWriterTieBreakBothOrders/arrival_node-c_then_node-b (2.51s)
 --- PASS: TestWeek10_SameWriterSameVersionDifferentContentIsEquivocation (0.01s)
-ok  	example.edu/6cc545/cw1/internal/app	18.535s
+ok  	example.edu/6cc545/cw1/internal/app	19.490s
 
 $ go test -race ./... -count=1 -timeout 120s
-ok  	example.edu/6cc545/cw1/cmd/devcert	1.017s
-ok  	example.edu/6cc545/cw1/examples/firstfunction	1.009s
-ok  	example.edu/6cc545/cw1/internal/app	18.529s
+ok  	example.edu/6cc545/cw1/cmd/devcert	1.018s
+ok  	example.edu/6cc545/cw1/examples/firstfunction	1.013s
+ok  	example.edu/6cc545/cw1/internal/app	22.811s
 ok  	example.edu/6cc545/cw1/internal/config	1.013s
-ok  	example.edu/6cc545/cw1/internal/events	1.517s
-ok  	example.edu/6cc545/cw1/internal/httpapi	1.014s
-ok  	example.edu/6cc545/cw1/internal/ipc	2.943s
+ok  	example.edu/6cc545/cw1/internal/events	1.521s
+ok  	example.edu/6cc545/cw1/internal/httpapi	1.013s
+ok  	example.edu/6cc545/cw1/internal/ipc	2.940s
 ok  	example.edu/6cc545/cw1/internal/membership	1.011s
 ok  	example.edu/6cc545/cw1/internal/model	1.010s
-ok  	example.edu/6cc545/cw1/internal/rpcfiles	1.019s
-ok  	example.edu/6cc545/cw1/internal/security	1.010s
+ok  	example.edu/6cc545/cw1/internal/rpcfiles	1.022s
+ok  	example.edu/6cc545/cw1/internal/security	1.011s
 ok  	example.edu/6cc545/cw1/internal/state	1.015s
-ok  	example.edu/6cc545/cw1/internal/storage	1.292s
-ok  	example.edu/6cc545/cw1/internal/syncstate	1.014s
-ok  	example.edu/6cc545/cw1/internal/transfer	1.186s
+ok  	example.edu/6cc545/cw1/internal/storage	1.287s
+ok  	example.edu/6cc545/cw1/internal/syncstate	1.011s
+ok  	example.edu/6cc545/cw1/internal/transfer	1.204s
 
 $ go test -race -tags acceptance ./internal/events ./internal/storage -count=1 -v   # Week 6 bus, Week 7 store
 --- PASS: TestWeek06_FanOutIsNotWorkSharing (0.00s)
 --- PASS: TestWeek06_DrainAfterCancel (0.00s)
---- PASS: TestWeek06_PublishWhileSubscribersJoinAndLeave (0.60s)
+--- PASS: TestWeek06_PublishWhileSubscribersJoinAndLeave (0.31s)
 --- PASS: TestWeek06_ForwardFailedPeerIsRetriedThenDropped (0.34s)
 --- PASS: TestWeek06_ForwardRetrySucceedsAndStopsOnClose (0.00s)
 --- PASS: TestWeek06_EventValidation (0.00s)
@@ -143,7 +143,7 @@ $ go test -race -tags acceptance ./internal/events ./internal/storage -count=1 -
 --- PASS: TestInvalidEventRejected (0.00s)
 --- PASS: TestForwardDeliversThenCancels (0.00s)
 --- PASS: TestScaffoldAllocation (0.00s)
-ok  	example.edu/6cc545/cw1/internal/events	1.953s
+ok  	example.edu/6cc545/cw1/internal/events	1.672s
 --- PASS: TestPortableNames (0.00s)
 --- PASS: TestCommitRoundTripAndIsolation (0.00s)
 --- PASS: TestRejectedWritePreservesCommittedFile (0.00s)
@@ -151,18 +151,18 @@ ok  	example.edu/6cc545/cw1/internal/events	1.953s
 --- PASS: TestConcurrentSameNameConsistentSnapshot (0.01s)
 --- PASS: TestRecoverCommittedData (0.00s)
 --- PASS: TestScaffoldDirectory (0.00s)
---- PASS: TestWeek07_FailedWritesPreservePreviousVersion (0.00s)
+--- PASS: TestWeek07_FailedWritesPreservePreviousVersion (0.01s)
 --- PASS: TestWeek07_ZeroByteFileHasARealDigest (0.00s)
 --- PASS: TestWeek07_UnsafeNamesOnEveryPath (0.00s)
 --- PASS: TestWeek07_OpenReaderKeepsItsVersion (0.01s)
---- PASS: TestWeek07_ConcurrentReadersAndWriters (0.44s)
+--- PASS: TestWeek07_ConcurrentReadersAndWriters (0.39s)
 --- PASS: TestWeek07_CancellationReleasesTheStore (0.00s)
 --- PASS: TestWeek08_RecoverAfterRestart (0.00s)
 --- PASS: TestWeek08_RecoverHashesActualContent (0.00s)
-ok  	example.edu/6cc545/cw1/internal/storage	1.484s
+ok  	example.edu/6cc545/cw1/internal/storage	1.448s
 
 $ go run ./cmd/eventdemo   # Week 6: two fast subscribers and one that never reads
-published=20 capacity=4 publish_time=23ms
+published=20 capacity=4 publish_time=22ms
 subscriber A received 20, subscriber B received 20, slow subscriber received 4
 queue delivered=44 dropped=16 (all drops belong to the slow subscriber)
 after Close: publish error=event bus closed
@@ -174,12 +174,12 @@ $ gofmt -l .   # empty output = every file formatted
 (no unformatted files)
 
 $ sh scripts/check-cw2.sh race
-ok  	example.edu/6cc545/cw1/internal/events	1.733s
-ok  	example.edu/6cc545/cw1/internal/storage	1.476s
-ok  	example.edu/6cc545/cw1/internal/security	1.037s
-ok  	example.edu/6cc545/cw1/internal/membership	1.014s
-ok  	example.edu/6cc545/cw1/internal/transfer	1.205s
-ok  	example.edu/6cc545/cw1/internal/syncstate	1.010s
+ok  	example.edu/6cc545/cw1/internal/events	1.577s
+ok  	example.edu/6cc545/cw1/internal/storage	1.515s
+ok  	example.edu/6cc545/cw1/internal/security	1.052s
+ok  	example.edu/6cc545/cw1/internal/membership	1.017s
+ok  	example.edu/6cc545/cw1/internal/transfer	1.212s
+ok  	example.edu/6cc545/cw1/internal/syncstate	1.014s
 
 ################ CW2-AT3: Compose configurations
 
@@ -214,13 +214,13 @@ $ docker compose -f compose.secure.yaml up --build -d
 #2 transferring dockerfile: 1.19kB done
 #2 DONE 0.0s
 
-#3 [node-b internal] load metadata for docker.io/cw2-local/runtime:noble
+#3 [node-c internal] load metadata for docker.io/cw2-local/runtime:noble
 #3 DONE 0.0s
 
-#4 [node-b internal] load metadata for docker.io/cw2-local/go:1.25.1-noble
+#4 [node-a internal] load metadata for docker.io/cw2-local/go:1.25.1-noble
 #4 DONE 0.0s
 
-#5 [node-a internal] load .dockerignore
+#5 [node-b internal] load .dockerignore
 #5 transferring context: 114B done
 #5 DONE 0.0s
 
@@ -228,71 +228,71 @@ $ docker compose -f compose.secure.yaml up --build -d
 #6 resolve docker.io/cw2-local/runtime:noble@sha256:124a411ef3f942b0da46afced7f4a2b507d4636d48ded0c8135fa7479bfd9891 0.0s done
 #6 DONE 0.0s
 
-#7 [node-c build 1/7] FROM docker.io/cw2-local/go:1.25.1-noble@sha256:c0a5badab99591624da0d6395abb84bfc16056e00aa72424990bf68a2bc2cc32
+#7 [node-b build 1/7] FROM docker.io/cw2-local/go:1.25.1-noble@sha256:c0a5badab99591624da0d6395abb84bfc16056e00aa72424990bf68a2bc2cc32
 #7 resolve docker.io/cw2-local/go:1.25.1-noble@sha256:c0a5badab99591624da0d6395abb84bfc16056e00aa72424990bf68a2bc2cc32 0.0s done
 #7 DONE 0.0s
 
 #8 [node-b internal] load build context
-#8 transferring context: 7.85kB done
+#8 transferring context: 7.96kB done
 #8 DONE 0.0s
 
-#9 [node-a runtime 3/5] COPY --from=build /out/node /app/node
+#9 [node-b runtime 2/5] RUN mkdir -p /app /data && chown -R 65532:65532 /app /data
 #9 CACHED
 
-#10 [node-a build 4/7] RUN go mod download
+#10 [node-b runtime 3/5] COPY --from=build /out/node /app/node
 #10 CACHED
 
-#11 [node-a build 2/7] WORKDIR /src
+#11 [node-b build 2/7] WORKDIR /src
 #11 CACHED
 
-#12 [node-a build 7/7] RUN CGO_ENABLED=0 go build -trimpath -o /out/probe ./cmd/probe
+#12 [node-b build 6/7] RUN CGO_ENABLED=0 go build -trimpath -o /out/node ./cmd/node
 #12 CACHED
 
-#13 [node-a build 6/7] RUN CGO_ENABLED=0 go build -trimpath -o /out/node ./cmd/node
+#13 [node-b build 5/7] COPY source/ ./
 #13 CACHED
 
-#14 [node-a runtime 4/5] COPY --from=build /out/probe /app/probe
+#14 [node-b runtime 4/5] COPY --from=build /out/probe /app/probe
 #14 CACHED
 
-#15 [node-a build 5/7] COPY source/ ./
+#15 [node-b build 7/7] RUN CGO_ENABLED=0 go build -trimpath -o /out/probe ./cmd/probe
 #15 CACHED
 
-#16 [node-a build 3/7] COPY source/go.mod source/go.sum ./
+#16 [node-b build 3/7] COPY source/go.mod source/go.sum ./
 #16 CACHED
 
-#17 [node-a runtime 2/5] RUN mkdir -p /app /data && chown -R 65532:65532 /app /data
+#17 [node-b build 4/7] RUN go mod download
 #17 CACHED
 
-#18 [node-a runtime 5/5] WORKDIR /app
+#18 [node-b runtime 5/5] WORKDIR /app
 #18 CACHED
 
 #19 [node-a] exporting to image
 #19 exporting layers done
-#19 exporting manifest sha256:c6f05d41944495a51e2ec26a1357d3394658f029d8a387850e3492c91432063d done
-#19 exporting config sha256:6a91aaa6de04b52fe3fead64ab9297f26b628500b4eb61be9c658a8f1cc2fe78 done
-#19 exporting attestation manifest sha256:e84ef52b55a0477bea13f7d63f96487e619446b38b562489d5f4bf89a94a9b22 0.0s done
-#19 exporting manifest list sha256:80eae4d495c9c4816b0e485f3cef9156863246d61ba52440b3aa66b53a30c33a
-#19 exporting manifest list sha256:80eae4d495c9c4816b0e485f3cef9156863246d61ba52440b3aa66b53a30c33a 0.0s done
+#19 exporting manifest sha256:e85b92950b5e6280ca721798a838636e50877d7e9225af0f62e99c6890a206da done
+#19 exporting config sha256:01e034dcfc6e3130b5853a4cc13d87007897697b8f34af75d24e13133ead84d2 done
+#19 exporting attestation manifest sha256:5b1b1e517c1dc1c54b1ce6ca0e262b0a466b9727622a5865f16de398d5a42d47 0.0s done
+#19 exporting manifest list sha256:34f45ccbd04b2cf353e6180cc39dcb83d0b79c358d970791f907d3f6af4b759b 0.0s done
 #19 naming to docker.io/library/cw2-secure-node-a:latest done
+#19 unpacking to docker.io/library/cw2-secure-node-a:latest
 #19 unpacking to docker.io/library/cw2-secure-node-a:latest done
 #19 DONE 0.1s
 
 #20 [node-b] exporting to image
 #20 exporting layers done
-#20 exporting manifest sha256:709445883efcd799ad5292ffbeaf0f691633ac084e0fe5b716ff2cea06d69563 done
-#20 exporting config sha256:5ef92aa2b9f338be90f9f0876b6660e1ed1d25342d20e434153d110c44e7112c done
-#20 exporting attestation manifest sha256:ac72d60207389962468701f6dbb04b4ae946c08a0b53b6cb97cee55803ca6a6f 0.0s done
-#20 exporting manifest list sha256:e7ce60fb2b2543870b9fd05c19ef90d41c99e6a3966982e178b272f91cab4986 0.0s done
+#20 exporting manifest sha256:1275b8159cf81c3ea3e7978e2e2df73d93f608e1ad3d722207766beb66d137b4 done
+#20 exporting config sha256:53f7fff0ceea44d2270679e8d2d513a9e1ba6d960ee051822373b2344cd70c44 done
+#20 exporting attestation manifest sha256:e49bc97e837139572353a806f4990aa1131bb6a1e376caa6983d1814f08a8b9f 0.0s done
+#20 exporting manifest list sha256:68fc947ff49be48e1121423d4afd0ced7626faaf94c5fc9a6241db122d4a79e0 done
 #20 naming to docker.io/library/cw2-secure-node-b:latest done
 #20 unpacking to docker.io/library/cw2-secure-node-b:latest done
 #20 DONE 0.1s
 
 #21 [node-c] exporting to image
 #21 exporting layers done
-#21 exporting manifest sha256:68172764eb59f0c6b58a7d89a4d458fe9d3bb68aaed891d8e08b3e0432fc79a7 done
-#21 exporting config sha256:c09a788488943ea98a24c9ca3bff68ba9bd41770ce401957a7e85fa30f54e7b8 done
-#21 exporting attestation manifest sha256:1432b62db02387aa34712c962d04e0c74fcbc28db1ac17aac440275a03de9cba 0.0s done
-#21 exporting manifest list sha256:d5f357bf92506a13fe19e402b4f961b54b3806ca44751ca78b307160e874de61 0.0s done
+#21 exporting manifest sha256:7b20197a0816d0ee5d292aad0004486c5b9a593643305e1d61cca8eae61ad67f done
+#21 exporting config sha256:9f0e1522979d55f4398f8c28a495cb15605b2b497225a526bb825171cbbdeb25 done
+#21 exporting attestation manifest sha256:6c746a7615482326e4fe88436cdf9502bc9312622d4ff19aef18df45c427b1bc 0.0s done
+#21 exporting manifest list sha256:e75c76b69327a54c5a708c243f82f79d97961950ba0f6efb7e2b7afe4614cf34 0.0s done
 #21 naming to docker.io/library/cw2-secure-node-c:latest done
 #21 unpacking to docker.io/library/cw2-secure-node-c:latest done
 #21 DONE 0.1s
@@ -305,29 +305,29 @@ $ docker compose -f compose.secure.yaml up --build -d
 
 #24 [node-c] resolving provenance for metadata file
 #24 DONE 0.0s
+ Image cw2-secure-node-a Built 
  Image cw2-secure-node-b Built 
  Image cw2-secure-node-c Built 
- Image cw2-secure-node-a Built 
  Network cw2-secure_peers Creating 
  Volume cw2-secure_data-a Creating 
- Volume cw2-secure_data-b Creating 
  Volume cw2-secure_data-c Creating 
+ Volume cw2-secure_data-b Creating 
  Volume cw2-secure_data-c Created 
- Volume cw2-secure_data-b Created 
  Volume cw2-secure_data-a Created 
+ Volume cw2-secure_data-b Created 
  Network cw2-secure_peers Created 
  Container cw2-secure-node-c-1 Creating 
  Container cw2-secure-node-b-1 Creating 
  Container cw2-secure-node-a-1 Creating 
+ Container cw2-secure-node-b-1 Created 
  Container cw2-secure-node-a-1 Created 
  Container cw2-secure-node-c-1 Created 
- Container cw2-secure-node-b-1 Created 
  Container cw2-secure-node-c-1 Starting 
  Container cw2-secure-node-a-1 Starting 
  Container cw2-secure-node-b-1 Starting 
  Container cw2-secure-node-c-1 Started 
- Container cw2-secure-node-b-1 Started 
  Container cw2-secure-node-a-1 Started 
+ Container cw2-secure-node-b-1 Started 
 ok: 3 healthy
 
 $ docker compose -f compose.secure.yaml ps
@@ -368,25 +368,33 @@ expected  6140c60feac9705046268776154c218d65dae038f882349627379d27ee36c45a
 
 $ real transfer: 1 MiB of random bytes uploaded on node-a, read back from every node and from every volume on disk
 PUT big.bin on node-a -> 201
-expected  size 1048576 sha256 4a71fc2ade9a4ab73ba778dd2c695d638eb1dc08109a860ea7aef61ae6dc2b22
-node-a API size 1048576 sha256 4a71fc2ade9a4ab73ba778dd2c695d638eb1dc08109a860ea7aef61ae6dc2b22
-node-b API size 1048576 sha256 4a71fc2ade9a4ab73ba778dd2c695d638eb1dc08109a860ea7aef61ae6dc2b22
-node-c API size 1048576 sha256 4a71fc2ade9a4ab73ba778dd2c695d638eb1dc08109a860ea7aef61ae6dc2b22
-volume cw2-secure_data-a on disk: 1048576 4a71fc2ade9a4ab73ba778dd2c695d638eb1dc08109a860ea7aef61ae6dc2b22  /d/files/big.bin 
-volume cw2-secure_data-b on disk: 1048576 4a71fc2ade9a4ab73ba778dd2c695d638eb1dc08109a860ea7aef61ae6dc2b22  /d/files/big.bin 
-volume cw2-secure_data-c on disk: 1048576 4a71fc2ade9a4ab73ba778dd2c695d638eb1dc08109a860ea7aef61ae6dc2b22  /d/files/big.bin 
+expected  size 1048576 sha256 72197f1029ea51e183fb53236b82c5e3b2258c9564e9f13982aa58e44b303687
+node-a API size 1048576 sha256 72197f1029ea51e183fb53236b82c5e3b2258c9564e9f13982aa58e44b303687
+node-b API size 1048576 sha256 72197f1029ea51e183fb53236b82c5e3b2258c9564e9f13982aa58e44b303687
+node-c API size 1048576 sha256 72197f1029ea51e183fb53236b82c5e3b2258c9564e9f13982aa58e44b303687
+volume cw2-secure_data-a on disk: 1048576 72197f1029ea51e183fb53236b82c5e3b2258c9564e9f13982aa58e44b303687  /d/files/big.bin 
+volume cw2-secure_data-b on disk: 1048576 72197f1029ea51e183fb53236b82c5e3b2258c9564e9f13982aa58e44b303687  /d/files/big.bin 
+volume cw2-secure_data-c on disk: 1048576 72197f1029ea51e183fb53236b82c5e3b2258c9564e9f13982aa58e44b303687  /d/files/big.bin 
 
 $ concurrent writes of same.txt on node-b and node-c
 PUT same.txt on node-b -> 201
-PUT same.txt on node-c -> 201
-node-a [('big.bin', 2, 'node-a', '4a71fc2ade9a'), ('f1.txt', 1, 'node-a', '6140c60feac9'), ('same.txt', 3, 'node-c', '55e0b7daa05d')] quarantine 0
-node-b [('big.bin', 2, 'node-a', '4a71fc2ade9a'), ('f1.txt', 1, 'node-a', '6140c60feac9'), ('same.txt', 3, 'node-c', '55e0b7daa05d')] quarantine 0
-node-c [('big.bin', 2, 'node-a', '4a71fc2ade9a'), ('f1.txt', 1, 'node-a', '6140c60feac9'), ('same.txt', 3, 'node-c', '55e0b7daa05d')] quarantine 0
+PUT same.txt on node-c -> 200
+node-a [('big.bin', 2, 'node-a', '72197f1029ea'), ('f1.txt', 1, 'node-a', '6140c60feac9'), ('same.txt', 4, 'node-c', '55e0b7daa05d')] quarantine 0
+node-b [('big.bin', 2, 'node-a', '72197f1029ea'), ('f1.txt', 1, 'node-a', '6140c60feac9'), ('same.txt', 4, 'node-c', '55e0b7daa05d')] quarantine 0
+node-c [('big.bin', 2, 'node-a', '72197f1029ea'), ('f1.txt', 1, 'node-a', '6140c60feac9'), ('same.txt', 4, 'node-c', '55e0b7daa05d')] quarantine 0
 
 $ again after two anti-entropy rounds (stable)
-node-a [('big.bin', 2, 'node-a', '4a71fc2ade9a'), ('f1.txt', 1, 'node-a', '6140c60feac9'), ('same.txt', 3, 'node-c', '55e0b7daa05d')] quarantine 0
-node-b [('big.bin', 2, 'node-a', '4a71fc2ade9a'), ('f1.txt', 1, 'node-a', '6140c60feac9'), ('same.txt', 3, 'node-c', '55e0b7daa05d')] quarantine 0
-node-c [('big.bin', 2, 'node-a', '4a71fc2ade9a'), ('f1.txt', 1, 'node-a', '6140c60feac9'), ('same.txt', 3, 'node-c', '55e0b7daa05d')] quarantine 0
+node-a [('big.bin', 2, 'node-a', '72197f1029ea'), ('f1.txt', 1, 'node-a', '6140c60feac9'), ('same.txt', 4, 'node-c', '55e0b7daa05d')] quarantine 0
+node-b [('big.bin', 2, 'node-a', '72197f1029ea'), ('f1.txt', 1, 'node-a', '6140c60feac9'), ('same.txt', 4, 'node-c', '55e0b7daa05d')] quarantine 0
+node-c [('big.bin', 2, 'node-a', '72197f1029ea'), ('f1.txt', 1, 'node-a', '6140c60feac9'), ('same.txt', 4, 'node-c', '55e0b7daa05d')] quarantine 0
+
+$ diagnostic snapshot on every node (GET /v1/diagnostics, reader token)
+node-a peers known 2 available 2 [('node-b', True), ('node-c', True)] | files 3 | events published 8 dropped 0 | transfers fetched 2 failed 0 | expired 0
+node-b peers known 2 available 2 [('node-a', True), ('node-c', True)] | files 3 | events published 9 dropped 0 | transfers fetched 3 failed 0 | expired 0
+node-c peers known 2 available 2 [('node-a', True), ('node-b', True)] | files 3 | events published 9 dropped 0 | transfers fetched 3 failed 0 | expired 0
+
+$ diagnostics without a token
+401
 
 ################ CW2-AT5/AT7: stop the seed, continue, restart with a new incarnation
 
@@ -395,6 +403,8 @@ $ docker compose -f compose.secure.yaml stop node-a
  Container cw2-secure-node-a-1 Stopped 
 node-b incarnation 1 ttl 4s members [('node-c', 1)] expired 1
 node-c incarnation 1 ttl 4s members [('node-b', 1)] expired 1
+node-b peers known 1 available 1 [('node-c', True)] | files 3 | events published 10 dropped 0 | transfers fetched 3 failed 0 | expired 1
+node-c peers known 1 available 1 [('node-b', True)] | files 3 | events published 10 dropped 0 | transfers fetched 3 failed 0 | expired 1
 PUT f2.txt on node-b -> 201
 node-c f2.txt bdafbad7d1f678a7157fcb49d933c7110996e7432d28b03ad758e901b40cf429
 
@@ -412,7 +422,7 @@ $ docker compose -f compose.secure.yaml restart node-b (data kept, incarnation a
  Container cw2-secure-node-b-1 Started 
 ok: 3 healthy
 node-b incarnation 2 ttl 4s members [('node-a', 2), ('node-c', 1)] expired 0
-node-b [('big.bin', 2, 'node-a', '4a71fc2ade9a'), ('f1.txt', 1, 'node-a', '6140c60feac9'), ('f2.txt', 4, 'node-b', 'bdafbad7d1f6'), ('same.txt', 3, 'node-c', '55e0b7daa05d')] quarantine 0
+node-b [('big.bin', 2, 'node-a', '72197f1029ea'), ('f1.txt', 1, 'node-a', '6140c60feac9'), ('f2.txt', 5, 'node-b', 'bdafbad7d1f6'), ('same.txt', 4, 'node-c', '55e0b7daa05d')] quarantine 0
 
 ################ CW2-AT7: logs, partial files, clean stop
 
@@ -420,18 +430,18 @@ $ credential strings in logs
 0
 
 $ docker compose -f compose.secure.yaml stop
- Container cw2-secure-node-a-1 Stopping 
  Container cw2-secure-node-b-1 Stopping 
+ Container cw2-secure-node-a-1 Stopping 
  Container cw2-secure-node-c-1 Stopping 
  Container cw2-secure-node-a-1 Stopped 
- Container cw2-secure-node-b-1 Stopped 
  Container cw2-secure-node-c-1 Stopped 
-node-a-1  | 2026/12/04 16:47:42 node=node-a shutdown completed in 1.035s
-node-a-1  | 2026/12/04 16:47:42 node=node-a stopped cleanly
-node-b-1  | 2026/12/04 16:47:42 node=node-b shutdown completed in 1.06s
-node-b-1  | 2026/12/04 16:47:42 node=node-b stopped cleanly
-node-c-1  | 2026/12/04 16:47:42 node=node-c shutdown completed in 1.062s
-node-c-1  | 2026/12/04 16:47:42 node=node-c stopped cleanly
+ Container cw2-secure-node-b-1 Stopped 
+node-a-1  | 2026/12/04 18:39:05 node=node-a shutdown completed in 1.057s
+node-a-1  | 2026/12/04 18:39:05 node=node-a stopped cleanly
+node-b-1  | 2026/12/04 18:39:05 node=node-b shutdown completed in 1.058s
+node-b-1  | 2026/12/04 18:39:05 node=node-b stopped cleanly
+node-c-1  | 2026/12/04 18:39:05 node=node-c shutdown completed in 1.067s
+node-c-1  | 2026/12/04 18:39:05 node=node-c stopped cleanly
 
 $ find (volume cw2-secure_data-a) -name '.tmp-*'   # no partial files
 /d/files:
@@ -486,7 +496,7 @@ $ docker compose -f compose.secure.yaml down   (volumes kept; down -v deletes th
  Network cw2-secure_peers Removed 
 
 ################ CW2-AT6: conflict policy at version 5 in both arrival orders (own transcript: evidence/week10/conflict-run.txt)
-Date: 2026-12-04T16:47:44Z  Commit: 49a0abd0c07aacee8f93d6d47c3445a4d5b2d754
+Date: 2026-12-04T18:39:07Z  Commit: 5be9dcb516e41da19d82a342a612ce937393559e
 working tree clean outside evidence/ (the transcripts being written)
 
 $ go env GOVERSION
@@ -501,12 +511,12 @@ node-c's final content sha256 929dbd483c4b69ec128a78b4f3a54d1b08bb9bc5ea3761e93e
 expected winner on every node: version 5, writer node-c (equal versions, node-c > node-b)
 
 $ docker compose -p cw2-conflict -f compose.secure.yaml build
- Image cw2-conflict-node-b Building 
  Image cw2-conflict-node-c Building 
  Image cw2-conflict-node-a Building 
+ Image cw2-conflict-node-b Building 
+ Image cw2-conflict-node-a Built 
  Image cw2-conflict-node-b Built 
  Image cw2-conflict-node-c Built 
- Image cw2-conflict-node-a Built 
 built
 
 ################ Run A: arrival order node-b then node-c
@@ -568,9 +578,9 @@ node-b same.txt version 5 writer node-c sha256 929dbd483c4b69ec | clock 5 | quar
 node-c same.txt version 5 writer node-c sha256 929dbd483c4b69ec | clock 5 | quarantine 0
 
 $ decisions in the logs
-node-b <- node-c same.txt version 5 writer node-c 929dbd483c4b69ec
 node-a <- node-b same.txt version 5 writer node-b e662176502359ca9
 node-a <- node-c same.txt version 5 writer node-c 929dbd483c4b69ec
+node-b <- node-c same.txt version 5 writer node-c 929dbd483c4b69ec
 
 $ docker compose -p cw2-conflict -f compose.secure.yaml stop
  Container cw2-conflict-node-c-1 Stopped 
@@ -638,7 +648,7 @@ node-b <- node-c same.txt version 5 writer node-c 929dbd483c4b69ec
 node-a <- node-c same.txt version 5 writer node-c 929dbd483c4b69ec
 
 $ docker compose -p cw2-conflict -f compose.secure.yaml stop
- Container cw2-conflict-node-b-1 Stopped 
+ Container cw2-conflict-node-c-1 Stopped 
 
 $ docker compose -p cw2-conflict -f compose.secure.yaml down -v
 ok
@@ -659,20 +669,20 @@ $ go test ./internal/app ./internal/syncstate -run 'EqualVersionFive|SameWriterS
     tiebreak_test.go:95: after node-b arrived         node-a: version 5 writer node-c sha256 929dbd483c4b69ec content "content written by node-c at version 5\n"
     tiebreak_test.go:95: after node-b arrived         node-b: version 5 writer node-c sha256 929dbd483c4b69ec content "content written by node-c at version 5\n"
     tiebreak_test.go:95: after node-b arrived         node-c: version 5 writer node-c sha256 929dbd483c4b69ec content "content written by node-c at version 5\n"
---- PASS: TestWeek10_EqualVersionFiveWriterTieBreakBothOrders (4.73s)
-    --- PASS: TestWeek10_EqualVersionFiveWriterTieBreakBothOrders/arrival_node-b_then_node-c (2.36s)
-    --- PASS: TestWeek10_EqualVersionFiveWriterTieBreakBothOrders/arrival_node-c_then_node-b (2.37s)
+--- PASS: TestWeek10_EqualVersionFiveWriterTieBreakBothOrders (4.70s)
+    --- PASS: TestWeek10_EqualVersionFiveWriterTieBreakBothOrders/arrival_node-b_then_node-c (2.32s)
+    --- PASS: TestWeek10_EqualVersionFiveWriterTieBreakBothOrders/arrival_node-c_then_node-b (2.38s)
     tiebreak_test.go:127: held (5, node-c, d28c9763333bef6a), offered (5, node-c, 7060fbcde8600913): error "same writer and version disagree: eq.txt version 5 by node-c", fetched false, file now "node-c version 5, content X\n", quarantined 1
     tiebreak_test.go:127: held (5, node-c, 7060fbcde8600913), offered (5, node-c, d28c9763333bef6a): error "same writer and version disagree: eq.txt version 5 by node-c", fetched false, file now "node-c version 5, content Y\n", quarantined 1
 --- PASS: TestWeek10_SameWriterSameVersionDifferentContentIsEquivocation (0.01s)
 PASS
-ok  	example.edu/6cc545/cw1/internal/app	4.752s
+ok  	example.edu/6cc545/cw1/internal/app	4.720s
     order_test.go:90: held node-b v5, received node-c v5 -> keep node-c v5
     order_test.go:90: held node-c v5, received node-b v5 -> keep node-c v5
     order_test.go:98: held node-c v5 cccc..., received node-c v5 dddd... -> conflicts 1 err <nil>
     order_test.go:98: held node-c v5 dddd..., received node-c v5 cccc... -> conflicts 1 err <nil>
 --- PASS: TestEqualVersionFiveTieBreakAndEquivocation (0.00s)
 PASS
-ok  	example.edu/6cc545/cw1/internal/syncstate	0.007s
+ok  	example.edu/6cc545/cw1/internal/syncstate	0.005s
 done
 Delete secrets/ after the lab. It must never be committed or archived.
