@@ -28,10 +28,6 @@ Go 1.27.1 `darwin/arm64`, `CGO_ENABLED=1`, verified on the current macOS host. T
 
 `protoc 36.2` (`v7.36.2` in the generated-file headers), `protoc-gen-go v1.36.6`, `protoc-gen-go-grpc v1.5.1`; generated in CW1 and not regenerated.
 
-**## Date**
-
-2026-12-04, Asia/Karachi (UTC+05:00).
-
 **## Commands actually executed**
 
 The following commands were executed from the submission root, with `secrets/` absent and removed after each run:

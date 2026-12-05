@@ -405,7 +405,7 @@ Node-a should return with a higher incarnation and rejoin the cluster. File reco
 
 ## 12. Run the Go tests
 
-Run these commands from `source/`:
+Run these commands from the submission root:
 
 ```bash
 cd source
@@ -446,7 +446,9 @@ Expected results:
 
 The complete assessed scenario is scripted. Run the scripts from the submission root in a clean working copy of the repository.
 
-The scripts may create or use generated credentials and may write to the evidence transcript paths shown below. Check that any existing credentials and evidence are backed up before running them. Do not remove `secrets/` or overwrite evidence that you need to retain.
+The scripts may create credentials and overwrite evidence transcripts, so back up any evidence you need to retain before running them.
+
+**Important — final acceptance script:** `scripts/final-acceptance.sh` refuses to run if `secrets/` already exists. It creates fresh credentials in `secrets/` and overwrites `evidence/final/acceptance-run.txt`. It also runs `docker compose down -v`, which deletes the existing `cw2-secure` Docker volumes and their stored data. Back up anything you need before running it, and run it only if you accept these effects.
 
 The scripts and their transcript locations are:
 
@@ -459,7 +461,7 @@ bash scripts/week09-security-check.sh > evidence/week09/compose-secure-run.txt 2
 ```
 
 ```bash
-bash scripts/final-acceptance.sh > evidence/final/acceptance-run.txt 2>&1
+bash scripts/final-acceptance.sh
 ```
 
 The final acceptance script runs the Go checks and then starts the three secure containers from empty volumes. It checks:

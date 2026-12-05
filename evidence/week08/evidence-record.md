@@ -8,7 +8,7 @@
 
 **Commit hash:** `0001567797b148d94d4a822cc7dd615d807e8f7e`
 
-**Go version / OS:** go1.24.7 linux/amd64, CGO_ENABLED=1, gcc 13.3.0 for the Go suites and the process run (checkpoint, 2026-12-02, Asia/Karachi). Container runs: Docker Engine 29.9.3, Compose v5.7.1, go1.25.1 in the build image (`evidence/final/container-environment.md`)
+**Go version / OS:** go1.24.7 linux/amd64, CGO_ENABLED=1, gcc 13.3.0 for the Go suites and the process run Container runs: Docker Engine 29.9.3, Compose v5.7.1, go1.25.1 in the build image (`evidence/final/container-environment.md`)
 
 **Protocol Buffers compiler:** protoc 36.2 (`v7.36.2` in the generated-file headers), protoc-gen-go v1.36.6, protoc-gen-go-grpc v1.5.1. Not installed on the CW2 build machine; nothing was regenerated this week.
 

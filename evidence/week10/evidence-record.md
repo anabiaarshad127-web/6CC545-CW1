@@ -8,7 +8,7 @@
 
 **Commit hash:** `week10`: `6d3e5ae382e7570b9e66b421eecd6d93e47c58b9`; the code commit of the final runs is given in `evidence/final/evidence-record.md`
 
-**Go version / OS:** `go1.24.7 linux/amd64`, `CGO_ENABLED=1`, GCC 13.3.0 for the checkpoint suites and process run (2026-12-02, Asia/Karachi). Final and container runs: `go1.25.1 linux/amd64`, Docker Engine 29.9.3, Compose v5.7.1
+**Go version / OS:** `go1.24.7 linux/amd64`, `CGO_ENABLED=1`, GCC 13.3.0 Final and container runs: `go1.25.1 linux/amd64`, Docker Engine 29.9.3, Compose v5.7.1
 
 **Protocol Buffers compiler:** `protoc 36.2` (`v7.36.2` in the generated-file headers), `protoc-gen-go v1.36.6`, `protoc-gen-go-grpc v1.5.1`. Not installed on the CW2 build machine. For that reason, the Week 10 version metadata travels as JSON on the peer listener, and the `.proto` file was not changed.
 

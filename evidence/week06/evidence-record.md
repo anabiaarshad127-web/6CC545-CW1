@@ -8,7 +8,7 @@
 
 **Commit hash:** `dfa02b897a51f904a8f3fd41080dbf42bddcdb5e`
 
-**Go version / OS:** go1.24.7 linux/amd64, CGO_ENABLED=1, gcc 13.3.0 (checkpoint run, 2026-12-02, Asia/Karachi). Final rerun: go1.25.1 linux/amd64 (`evidence/final/acceptance-run.txt`)
+**Go version / OS:** go1.24.7 linux/amd64, CGO_ENABLED=1, gcc 13.3.0 Final rerun: go1.25.1 linux/amd64 (`evidence/final/acceptance-run.txt`)
 
 **Protocol Buffers compiler:** protoc 36.2 (shown as `v7.36.2` in the headers of the CW1 generated files), protoc-gen-go v1.36.6, protoc-gen-go-grpc v1.5.1. `protoc` was not installed on the CW2 build machine and the generated files were not regenerated this week.
 

@@ -172,7 +172,14 @@ func TestWeek10_ConflictingWritersConvergeDeterministically(t *testing.T) {
 	// wins on both nodes, whichever side compares.
 	defer l.runSecure(t, l.clusterArgs(a, "https://"+b.peer))()
 	defer l.runSecure(t, l.clusterArgs(b))()
-	waitFor(t, "node-a adopts node-b's version", func() bool { _, got := content(t, l, a, "same.txt"); return got == string(fromB) })
+	waitFor(t, "node-a adopts node-b's version and metadata", func() bool {
+		code, got := content(t, l, a, "same.txt")
+		if code != http.StatusOK || got != string(fromB) {
+			return false
+		}
+		v, ok := versionOf(syncOf(t, l, a), "same.txt")
+		return ok && v.Version == 1 && v.WriterID == "node-b" && v.SHA256 == hexSum(fromB)
+	})
 	for _, n := range []secNode{a, b} {
 		v, _ := versionOf(syncOf(t, l, n), "same.txt")
 		if v.Version != 1 || v.WriterID != "node-b" || v.SHA256 != hexSum(fromB) {
@@ -187,7 +194,14 @@ func TestWeek10_ConflictingWritersConvergeDeterministically(t *testing.T) {
 	// wins everywhere.
 	newer := []byte("newer write on a\n")
 	putFile(t, l.apiClient(), a.base(), writer, "same.txt", newer)
-	waitFor(t, "node-b adopts version 2", func() bool { _, got := content(t, l, b, "same.txt"); return got == string(newer) })
+	waitFor(t, "node-b adopts version 2 and metadata", func() bool {
+		code, got := content(t, l, b, "same.txt")
+		if code != http.StatusOK || got != string(newer) {
+			return false
+		}
+		v, ok := versionOf(syncOf(t, l, b), "same.txt")
+		return ok && v.Version == 2 && v.WriterID == "node-a" && v.SHA256 == hexSum(newer)
+	})
 	if v, _ := versionOf(syncOf(t, l, b), "same.txt"); v.Version != 2 || v.WriterID != "node-a" {
 		t.Fatalf("version 2 record: %+v", v)
 	}
