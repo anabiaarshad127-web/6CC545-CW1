@@ -1,0 +1,64 @@
+## Setup probe (supplied cmd/deploycheck): plumbing only, not the assessed node
+$ NODE_ID=node-a HTTP_ADDR=127.0.0.1:18080 deploycheck; probe -url http://127.0.0.1:18080/healthz; curl -s http://127.0.0.1:18080/healthz
+probe exit 0
+{"assessment_ready":false,"mode":"deployment-scaffold-only","node_id":"node-a","status":"ok"}
+
+## Real node: three processes configured only through environment variables, as in compose.yaml
+# Each listens on 0.0.0.0 (deployment mode) with its own ports and advertises 127.0.0.1 instead of its service name.
+# Seeds form a ring: node-a -> node-b -> node-c -> node-a. node-c is started 3 s after the others.
+$ NODE_ID=node-a HTTP_ADDR=0.0.0.0:8081 GRPC_ADDR=0.0.0.0:9091 HTTP_ADVERTISE=http://127.0.0.1:8081 GRPC_ADVERTISE=127.0.0.1:9091 DATA_DIR=data-a PEER_SEEDS=127.0.0.1:9092 node
+$ NODE_ID=node-b HTTP_ADDR=0.0.0.0:8082 GRPC_ADDR=0.0.0.0:9092 HTTP_ADVERTISE=http://127.0.0.1:8082 GRPC_ADVERTISE=127.0.0.1:9092 DATA_DIR=data-b PEER_SEEDS=127.0.0.1:9093 node
+$ NODE_ID=node-c HTTP_ADDR=0.0.0.0:8083 GRPC_ADDR=0.0.0.0:9093 HTTP_ADVERTISE=http://127.0.0.1:8083 GRPC_ADVERTISE=127.0.0.1:9093 DATA_DIR=data-c PEER_SEEDS=127.0.0.1:9091 node
+$ probe -url http://127.0.0.1:8081/healthz && curl -s http://127.0.0.1:8081/healthz
+{"node_id":"node-a","status":"ok"}
+$ probe -url http://127.0.0.1:8082/healthz && curl -s http://127.0.0.1:8082/healthz
+{"node_id":"node-b","status":"ok"}
+$ probe -url http://127.0.0.1:8083/healthz && curl -s http://127.0.0.1:8083/healthz
+{"node_id":"node-c","status":"ok"}
+
+# node-b: its seed (node-c) was not running yet, so it retried with a bounded policy
+{"time":"2026-12-02T21:53:16.341771462+05:00","level":"INFO","msg":"seed not reachable yet; will retry","node":"node-b","seed":"127.0.0.1:9093","attempt":1,"error":"rpc error: code = Unavailable desc = connection error: desc = \"transport: Error while dialing:
+{"time":"2026-12-02T21:53:20.346366878+05:00","level":"INFO","msg":"seed registered","node":"node-b","seed":"127.0.0.1:9093","peer":"node-c","attempt":5}
+$ curl -s http://127.0.0.1:8081/v1/peers
+[{"id":"node-b","http_address":"","grpc_address":"127.0.0.1:9092","status":"online"}]
+$ curl -s http://127.0.0.1:8082/v1/peers
+[{"id":"node-c","http_address":"","grpc_address":"127.0.0.1:9093","status":"online"}]
+$ curl -s http://127.0.0.1:8083/v1/peers
+[{"id":"node-a","http_address":"","grpc_address":"127.0.0.1:9091","status":"online"}]
+
+$ curl -s "http://127.0.0.1:8081/v1/remote-files?peer_id=node-b"   # gRPC to the advertised address
+{"files":[],"node_id":"node-b"}
+
+$ curl -s -X PUT -H "X-Content-SHA256: f5415303ab0bba20fd7e3ec9744d3b1477dbac0d13f836bb987b6c0d8cce97c0" --data-binary @w8.txt http://127.0.0.1:8081/v1/files/w8.txt
+{"event":{"delivered":2,"dropped":0},"file":{"name":"w8.txt","size":22,"sha256":"f5415303ab0bba20fd7e3ec9744d3b1477dbac0d13f836bb987b6c0d8cce97c0"}}
+$ curl -s http://127.0.0.1:8082/v1/files   # node-b has its own storage: the file is absent
+[]
+$ ls data-a/files data-b/files
+data-a/files:
+w8.txt
+
+data-b/files:
+
+## Stop node-b (SIGTERM, as docker stop sends)
+2026/12/02 21:53:20 node=node-b stopped cleanly
+node-a /healthz -> 200
+$ curl -s -i "http://127.0.0.1:8081/v1/remote-files?peer_id=node-b"
+HTTP/1.1 503 Service Unavailable
+{"error":"remote_unavailable"}
+(time 0.000943s)
+$ (node-b started again) curl -s "http://127.0.0.1:8081/v1/remote-files?peer_id=node-b"
+{"files":[],"node_id":"node-b"}
+
+## Restart node-a with the same data folder: Recover rebuilds the catalogue
+$ printf partial > data-a/files/.tmp-crash01   # simulate a crash during a write
+$ curl -s http://127.0.0.1:8081/v1/files
+[{"name":"w8.txt","size":22,"sha256":"f5415303ab0bba20fd7e3ec9744d3b1477dbac0d13f836bb987b6c0d8cce97c0","modified_unix":1796230400}]
+$ ls -A data-a/files
+w8.txt
+
+# shutdown lines
+node=node-a stopped cleanly
+node=node-a stopped cleanly
+node=node-b stopped cleanly
+node=node-b stopped cleanly
+node=node-c stopped cleanly

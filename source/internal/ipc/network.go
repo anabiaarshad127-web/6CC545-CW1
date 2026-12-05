@@ -1,10 +1,12 @@
 package ipc
 
 import (
+	"bufio"
 	"context"
 	"errors"
 	"fmt"
 	"net"
+	"sync"
 	"time"
 )
 
@@ -37,6 +39,35 @@ func checkAck(a Ack, m Message) error {
 	return nil
 }
 
+// MaxTCPConns bounds how many TCP connections are served at the same time.
+const MaxTCPConns = 32
+
+// firstByteTimeout is how long a new connection may stay silent before it is
+// closed. A real client sends its frame straight after connecting, so a short
+// limit frees the slots of idle or stalled clients quickly.
+func firstByteTimeout(timeout time.Duration) time.Duration {
+	t := timeout / 4
+	if t < 100*time.Millisecond {
+		t = 100 * time.Millisecond
+	}
+	if t > timeout {
+		t = timeout
+	}
+	return t
+}
+
+// ServeTCP accepts connections until ctx is cancelled.
+//
+// CW1 feedback fix: CW1 handled each connection inside the accept loop, so one
+// idle client blocked every other message for up to the timeout. Now:
+//   - each accepted connection is handled in its own goroutine;
+//   - at most MaxTCPConns run at once (a semaphore). When all slots are busy
+//     the loop waits for a free slot before accepting, so extra clients wait
+//     in the kernel backlog instead of being refused;
+//   - a connection must send its first byte within firstByteTimeout and its
+//     whole exchange within timeout, so idle clients release slots quickly;
+//   - on shutdown the listener and every live connection are closed and
+//     ServeTCP returns only after all handler goroutines have finished.
 func ServeTCP(ctx context.Context, ln net.Listener, id string, timeout time.Duration, on OnMessage) error {
 	if ctx.Err() != nil {
 		return nil
@@ -55,40 +86,52 @@ func ServeTCP(ctx context.Context, ln net.Listener, id string, timeout time.Dura
 	}()
 	defer close(stop)
 
+	sem := make(chan struct{}, MaxTCPConns)
+	var wg sync.WaitGroup
+	defer wg.Wait()
+
 	for {
+		select {
+		case sem <- struct{}{}:
+		case <-ctx.Done():
+			return nil
+		}
+
 		conn, err := ln.Accept()
 		if err != nil {
+			<-sem
 			if ctx.Err() != nil {
 				return nil
 			}
 			return fmt.Errorf("accept TCP connection: %w", err)
 		}
 
-		handleDone := make(chan struct{})
+		wg.Add(1)
 		go func(c net.Conn) {
-			select {
-			case <-ctx.Done():
-				_ = c.Close()
-			case <-handleDone:
-			}
+			defer wg.Done()
+			defer func() { <-sem }()
+			stopClose := context.AfterFunc(ctx, func() { _ = c.Close() })
+			_ = handleTCP(c, id, timeout, on)
+			stopClose()
+			_ = c.Close()
 		}(conn)
-
-		_ = handleTCP(conn, id, timeout, on)
-		close(handleDone)
-		_ = conn.Close()
-
-		if ctx.Err() != nil {
-			return nil
-		}
 	}
 }
 
 func handleTCP(conn net.Conn, id string, timeout time.Duration, on OnMessage) error {
-	if err := conn.SetDeadline(time.Now().Add(timeout)); err != nil {
+	end := time.Now().Add(timeout)
+	if err := conn.SetDeadline(time.Now().Add(firstByteTimeout(timeout))); err != nil {
+		return err
+	}
+	r := bufio.NewReaderSize(conn, 64)
+	if _, err := r.Peek(1); err != nil {
+		return fmt.Errorf("wait for TCP request: %w", err)
+	}
+	if err := conn.SetDeadline(end); err != nil {
 		return err
 	}
 
-	data, err := ReadFrame(conn)
+	data, err := ReadFrame(r)
 	if err != nil {
 		return fmt.Errorf("read TCP request: %w", err)
 	}

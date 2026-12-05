@@ -22,14 +22,20 @@ type FileMetadata struct {
 	ModifiedUnix int64  `json:"modified_unix"`
 }
 
-func (p Peer) Validate() error {
+func (p Peer) Validate() error { return p.ValidateWith(config.ValidAddress) }
+
+// ValidateWith checks the peer with the given address rule. Week 8: in
+// deployment mode the rule accepts lab host names such as node-b:9090. An
+// advertised address is untrusted input; accepting it does not authorise
+// contacting arbitrary hosts.
+func (p Peer) ValidateWith(validAddress func(string) bool) error {
 	if !config.ValidID(p.ID) {
 		return fmt.Errorf("invalid peer ID: %q", p.ID)
 	}
-	if !config.ValidAddress(p.HTTPAddress) {
+	if !validAddress(p.HTTPAddress) {
 		return fmt.Errorf("invalid peer HTTP address: %q", p.HTTPAddress)
 	}
-	if !config.ValidAddress(p.GRPCAddress) {
+	if !validAddress(p.GRPCAddress) {
 		return fmt.Errorf("invalid peer gRPC address: %q", p.GRPCAddress)
 	}
 

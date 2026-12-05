@@ -1,0 +1,115 @@
+# Commit under test: fce164474ea93c3da360af69b2ce95dac7aebd1b (working tree of the checkpoint)
+$ go version
+go version go1.24.7 linux/amd64
+$ go env GOOS GOARCH CGO_ENABLED CC
+linux amd64 1 gcc 
+$ cc --version | head -1
+cc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+# Binaries built from this tree: go build -o <dir>/<name> ./cmd/{node,devcert,devtoken,probe}
+# Scratch folder outside the repository; secrets/ there is created by devcert and deleted afterwards.
+
+# fresh credentials from devcert; reader, writer and a node-b reader token were issued into 0600 files and are not printed
+
+## Task 10.7: three secure nodes; seeds form a ring (a->b, b->c, c->a), defaults heartbeat 1s, TTL 4s, anti-entropy 5s
+$ NODE_ID=node-a HTTP_ADDR=0.0.0.0:8441 GRPC_ADDR=0.0.0.0:9441 PEER_HTTP_ADDR=0.0.0.0:9541 HTTP_ADVERTISE=https://127.0.0.1:8441 GRPC_ADVERTISE=127.0.0.1:9441 PEER_HTTP_ADVERTISE=https://127.0.0.1:9541 PEER_SEEDS=https://127.0.0.1:9542 DATA_DIR=data-a TLS_CERT_FILE=secrets/node-a/server.crt TLS_KEY_FILE=secrets/node-a/server.key CA_FILE=secrets/ca.crt JWT_KEY_FILE=secrets/jwt.key SECURITY_MODE=required PEER_ALLOWLIST=node-a,node-b,node-c node
+$ NODE_ID=node-b HTTP_ADDR=0.0.0.0:8442 GRPC_ADDR=0.0.0.0:9442 PEER_HTTP_ADDR=0.0.0.0:9542 HTTP_ADVERTISE=https://127.0.0.1:8442 GRPC_ADVERTISE=127.0.0.1:9442 PEER_HTTP_ADVERTISE=https://127.0.0.1:9542 PEER_SEEDS=https://127.0.0.1:9543 DATA_DIR=data-b TLS_CERT_FILE=secrets/node-b/server.crt TLS_KEY_FILE=secrets/node-b/server.key CA_FILE=secrets/ca.crt JWT_KEY_FILE=secrets/jwt.key SECURITY_MODE=required PEER_ALLOWLIST=node-a,node-b,node-c node
+$ NODE_ID=node-c HTTP_ADDR=0.0.0.0:8443 GRPC_ADDR=0.0.0.0:9443 PEER_HTTP_ADDR=0.0.0.0:9543 HTTP_ADVERTISE=https://127.0.0.1:8443 GRPC_ADVERTISE=127.0.0.1:9443 PEER_HTTP_ADVERTISE=https://127.0.0.1:9543 PEER_SEEDS=https://127.0.0.1:9541 DATA_DIR=data-c TLS_CERT_FILE=secrets/node-c/server.crt TLS_KEY_FILE=secrets/node-c/server.key CA_FILE=secrets/ca.crt JWT_KEY_FILE=secrets/jwt.key SECURITY_MODE=required PEER_ALLOWLIST=node-a,node-b,node-c node
+{"level":"INFO","msg":"membership started","node":"node-a","incarnation":1,"heartbeat":"1s","ttl":"4s","sync_interval":"5s","workers":2}
+{"level":"INFO","msg":"membership started","node":"node-b","incarnation":1,"heartbeat":"1s","ttl":"4s","sync_interval":"5s","workers":2}
+{"level":"INFO","msg":"membership started","node":"node-c","incarnation":1,"heartbeat":"1s","ttl":"4s","sync_interval":"5s","workers":2}
+$ GET /v1/membership on each node (reader token)
+node-a incarnation=1 members=[('node-b', 1), ('node-c', 1)] candidates=[] replay_rejected=0
+node-b incarnation=1 members=[('node-a', 1), ('node-c', 1)] candidates=[] replay_rejected=0
+node-c incarnation=1 members=[('node-a', 1), ('node-b', 1)] candidates=[] replay_rejected=0
+
+# membership came from direct authenticated announcements (log lines):
+{"level":"INFO","msg":"peer joined (direct authenticated announcement)","node":"node-a","peer":"node-c","incarnation":1,"sequence":1}
+{"level":"INFO","msg":"peer joined (direct authenticated announcement)","node":"node-a","peer":"node-b","incarnation":1,"sequence":4}
+{"level":"INFO","msg":"peer joined (direct authenticated announcement)","node":"node-b","peer":"node-c","incarnation":1,"sequence":2}
+{"level":"INFO","msg":"peer joined (direct authenticated announcement)","node":"node-b","peer":"node-a","incarnation":1,"sequence":1}
+{"level":"INFO","msg":"peer joined (direct authenticated announcement)","node":"node-c","peer":"node-b","incarnation":1,"sequence":1}
+{"level":"INFO","msg":"peer joined (direct authenticated announcement)","node":"node-c","peer":"node-a","incarnation":1,"sequence":3}
+
+## Verified transfer: a file written on node-a reaches node-b and node-c
+$ sha256sum f1.txt
+a9fdb3c66d65800a83556bf7766634001198f78bad714b47242ba8af738b379d  f1.txt
+PUT f1.txt on node-a -> 201
+node-a f1.txt sha256=a9fdb3c66d65800a83556bf7766634001198f78bad714b47242ba8af738b379d
+node-b f1.txt sha256=a9fdb3c66d65800a83556bf7766634001198f78bad714b47242ba8af738b379d
+node-c f1.txt sha256=a9fdb3c66d65800a83556bf7766634001198f78bad714b47242ba8af738b379d
+node-a clock=1 files=[('f1.txt', 1, 'node-a', 'a9fdb3c66d65')] quarantine=0 fetched=0 not_winner=0
+node-b clock=1 files=[('f1.txt', 1, 'node-a', 'a9fdb3c66d65')] quarantine=0 fetched=1 not_winner=0
+node-c clock=1 files=[('f1.txt', 1, 'node-a', 'a9fdb3c66d65')] quarantine=0 fetched=1 not_winner=0
+{"level":"INFO","msg":"file synchronised","node":"node-b","peer":"node-a","name":"f1.txt","version":1,"writer":"node-a","sha256":"a9fdb3c66d65800a83556bf7766634001198f78bad714b47242ba8af738b379d"}
+{"level":"INFO","msg":"file synchronised","node":"node-c","peer":"node-a","name":"f1.txt","version":1,"writer":"node-a","sha256":"a9fdb3c66d65800a83556bf7766634001198f78bad714b47242ba8af738b379d"}
+
+## Bootstrap is not a coordinator: stop node-a (the seed of node-c)
+node-a stopped at 22:22:39
+node-b incarnation=1 members=[('node-c', 1)] candidates=['node-a'] replay_rejected=0
+node-c incarnation=1 members=[('node-b', 1)] candidates=['node-a'] replay_rejected=0
+{"level":"INFO","msg":"peer expired (no accepted announcement within the TTL)","node":"node-b","peer":"node-a"}
+{"level":"INFO","msg":"peer expired (no accepted announcement within the TTL)","node":"node-c","peer":"node-a"}
+PUT f2.txt on node-b -> 201
+node-c f2.txt sha256=33b672dc628325b53f8e8931d1cd89ee724a4bb5d12f3197e7e1f7c62812cff2
+f2.txt sha256=33b672dc628325b53f8e8931d1cd89ee724a4bb5d12f3197e7e1f7c62812cff2
+
+## Restart node-a with the same data folder: a new incarnation, accepted, then anti-entropy
+$ cat data-a/state/node.json   # before restart
+{
+  "node_id": "node-a",
+  "incarnation": 1
+}
+$ cat data-a/state/node.json   # after restart
+{
+  "node_id": "node-a",
+  "incarnation": 2
+}
+node-a incarnation=2 members=[('node-b', 1), ('node-c', 1)] candidates=[] replay_rejected=0
+node-b incarnation=1 members=[('node-a', 2), ('node-c', 1)] candidates=[] replay_rejected=0
+node-c incarnation=1 members=[('node-a', 2), ('node-b', 1)] candidates=[] replay_rejected=0
+node-a f2.txt sha256=33b672dc628325b53f8e8931d1cd89ee724a4bb5d12f3197e7e1f7c62812cff2
+node-a clock=2 files=[('f1.txt', 1, 'node-a', 'a9fdb3c66d65'), ('f2.txt', 2, 'node-b', '33b672dc6283')] quarantine=0 fetched=1 not_winner=1
+
+## Replay and identity checks on the real peer endpoint (node-b certificate + node-b token)
+$ curl -s -i $PC --data @old.json https://localhost:9541/v1/peer/announce   # node-b incarnation 1, sequence 1 (an old announcement)
+HTTP/2 409 
+{"error":"stale_announcement"}
+$ curl -s -i $PC --data @other.json https://localhost:9541/v1/peer/announce   # node-b certificate claiming node-c
+HTTP/2 403 
+{"error":"identity_mismatch"}
+$ curl -s --cacert secrets/ca.crt https://localhost:9541/v1/peer/catalog   # no client certificate
+curl exit 56
+$ curl -s -i --cacert secrets/ca.crt --cert secrets/node-b/server.crt --key secrets/node-b/server.key -H @hdr.reader https://localhost:9541/v1/peer/catalog   # token subject is not node-b
+HTTP/2 403 
+{"error":"token_subject_mismatch"}
+node-a incarnation=2 members=[('node-b', 1), ('node-c', 1)] candidates=[] replay_rejected=1
+
+## Conflicting writers: node-b and node-c write different bytes to the same name at the same time
+PUT same.txt on node-c -> 201
+PUT same.txt on node-b -> 200
+node-a same.txt sha256=a062349a8cfb471e6730ec45f3d8f40c4a98a50b410c4900fbf10b0282845f15
+node-b same.txt sha256=a062349a8cfb471e6730ec45f3d8f40c4a98a50b410c4900fbf10b0282845f15
+node-c same.txt sha256=a062349a8cfb471e6730ec45f3d8f40c4a98a50b410c4900fbf10b0282845f15
+cb.txt sha256=a062349a8cfb471e6730ec45f3d8f40c4a98a50b410c4900fbf10b0282845f15  cc.txt sha256=1b3849dc9e71810f4d758b9f119e4d107428e09f66ac0a89cbe9222cd289ccb6
+node-a clock=4 files=[('f1.txt', 1, 'node-a', 'a9fdb3c66d65'), ('f2.txt', 2, 'node-b', '33b672dc6283'), ('same.txt', 4, 'node-b', 'a062349a8cfb')] quarantine=0 fetched=3 not_winner=1
+node-b clock=4 files=[('f1.txt', 1, 'node-a', 'a9fdb3c66d65'), ('f2.txt', 2, 'node-b', '33b672dc6283'), ('same.txt', 4, 'node-b', 'a062349a8cfb')] quarantine=0 fetched=2 not_winner=0
+node-c clock=4 files=[('f1.txt', 1, 'node-a', 'a9fdb3c66d65'), ('f2.txt', 2, 'node-b', '33b672dc6283'), ('same.txt', 4, 'node-b', 'a062349a8cfb')] quarantine=0 fetched=3 not_winner=0
+# repeated after two more anti-entropy rounds (decision and counters must be stable):
+node-a clock=4 files=[('f1.txt', 1, 'node-a', 'a9fdb3c66d65'), ('f2.txt', 2, 'node-b', '33b672dc6283'), ('same.txt', 4, 'node-b', 'a062349a8cfb')] quarantine=0 fetched=3 not_winner=1
+node-b clock=4 files=[('f1.txt', 1, 'node-a', 'a9fdb3c66d65'), ('f2.txt', 2, 'node-b', '33b672dc6283'), ('same.txt', 4, 'node-b', 'a062349a8cfb')] quarantine=0 fetched=2 not_winner=0
+node-c clock=4 files=[('f1.txt', 1, 'node-a', 'a9fdb3c66d65'), ('f2.txt', 2, 'node-b', '33b672dc6283'), ('same.txt', 4, 'node-b', 'a062349a8cfb')] quarantine=0 fetched=3 not_winner=0
+
+## Stop under load: 20 uploads to node-a in parallel, then SIGTERM to all three
+uploads that completed before the stop: 20
+node=node-a shutdown completed in 1.089s
+node=node-a stopped cleanly
+node=node-b shutdown completed in 1.086s
+node=node-b stopped cleanly
+node=node-c shutdown completed in 1.07s
+node=node-c stopped cleanly
+$ find data-* -name ".tmp-*"   # no partial files left
+(none)
+$ grep -c -E "eyJ|Bearer|PRIVATE KEY" node-*.log
+node-a.log:0
+node-b.log:0
+node-c.log:0

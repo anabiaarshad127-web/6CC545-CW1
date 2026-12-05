@@ -1,0 +1,55 @@
+$ node -id node-a -http 127.0.0.1:8081 -grpc 127.0.0.1:9091 -data data-a -max-file-bytes 1024
+$ sha256sum hello.txt && wc -c < hello.txt
+9d48120671d7d2a5ea9f00ade0a1bcd967fbe345339ceef2047cf9ec9a589979  hello.txt
+22
+
+$ curl -s -i -X PUT -H "X-Content-SHA256: <sha256 of hello.txt>" --data-binary @hello.txt http://127.0.0.1:8081/v1/files/hello.txt
+HTTP/1.1 201 Created
+{"event":{"delivered":2,"dropped":0},"file":{"name":"hello.txt","size":22,"sha256":"9d48120671d7d2a5ea9f00ade0a1bcd967fbe345339ceef2047cf9ec9a589979"}}
+
+$ curl -s -D - http://127.0.0.1:8081/v1/files/hello.txt -o downloaded.txt; sha256sum downloaded.txt
+HTTP/1.1 200 OK
+Content-Length: 22
+X-Content-Sha256: 9d48120671d7d2a5ea9f00ade0a1bcd967fbe345339ceef2047cf9ec9a589979
+9d48120671d7d2a5ea9f00ade0a1bcd967fbe345339ceef2047cf9ec9a589979  downloaded.txt
+
+$ curl -s http://127.0.0.1:8081/v1/files
+[{"name":"hello.txt","size":22,"sha256":"9d48120671d7d2a5ea9f00ade0a1bcd967fbe345339ceef2047cf9ec9a589979","modified_unix":1796230008}]
+
+## Rejected uploads
+$ curl ... -H "X-Content-SHA256: <ok>" --data-binary @hello.txt http://127.0.0.1:8081/v1/files/.hidden
+HTTP/1.1 400 Bad Request
+{"error":"invalid_file_name"}
+$ curl ... http://127.0.0.1:8081/v1/files/..%2f..%2fetc%2fpasswd
+HTTP/1.1 400 Bad Request
+{"error":"invalid_file_name"}
+$ curl ... http://127.0.0.1:8081/v1/files/NUL.txt
+HTTP/1.1 400 Bad Request
+{"error":"invalid_file_name"}
+$ curl ... --data-binary @big.bin (2048 bytes, limit 1024) http://127.0.0.1:8081/v1/files/big.bin
+HTTP/1.1 413 Request Entity Too Large
+{"error":"file_too_large"}
+$ curl ... -H "X-Content-SHA256: <digest of different bytes>" --data-binary @hello.txt http://127.0.0.1:8081/v1/files/check.txt
+HTTP/1.1 422 Unprocessable Entity
+{"error":"integrity_failed"}
+$ curl ... (no X-Content-SHA256 header) http://127.0.0.1:8081/v1/files/nohash.txt
+HTTP/1.1 400 Bad Request
+{"error":"invalid_sha256_header"}
+$ curl ... -X POST http://127.0.0.1:8081/v1/files   # Week 6 metadata-only route, closed in storage mode
+HTTP/1.1 405 Method Not Allowed
+{"error":"method_not_allowed"}
+
+$ ls -A data-a/files
+hello.txt
+$ curl -s "http://127.0.0.1:8081/v1/events?kind=file.added"   # one event: only the committed upload
+{"events":[{"ID":"node-a-dnaee9w8cobm-1","Kind":"file.added","Origin":"node-a","Name":"hello.txt"}],"stats":{"consumed_by_counter":{"file.added":1},"forward_dropped":0,"forward_retried":0,"forward_sent":0,"publish_failed":0,"queue_delivered":2,"queue_dropped":0,"subscribers":4}}
+
+$ kill -INT <node-a>
+2026/12/02 21:46:48 node=node-a stopped cleanly
+
+## Restart with the same data folder (Week 7 limitation: Recover is a Week 8 task)
+$ ls -A data-a/files
+hello.txt
+$ curl -s http://127.0.0.1:8081/v1/files
+[]
+

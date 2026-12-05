@@ -1,0 +1,5 @@
+$ go run ./cmd/eventdemo   # capacity 4, 20 events, one subscriber that does not read until publishing ends
+published=20 capacity=4 publish_time=23ms
+subscriber A received 20, subscriber B received 20, slow subscriber received 4
+queue delivered=44 dropped=16 (all drops belong to the slow subscriber)
+after Close: publish error=event bus closed

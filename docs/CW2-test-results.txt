@@ -1,0 +1,142 @@
+# CW2 — Test Results
+
+## 1. Scope
+
+This document records the test and acceptance results for Coursework 2 (CW2), covering the implementation developed across Weeks 6–10.
+
+The results include Go build and test checks, race detection, static analysis, Docker Compose configuration, secure deployment, authentication, membership, file transfer, conflict resolution and recovery testing.
+
+The main final integration evidence is recorded in `evidence/final/acceptance-run.txt`.
+
+## 2. Final Test Environment
+
+The final integration transcripts were recorded on 2 December 2026.
+
+| Component | Recorded environment |
+|---|---|
+| Operating system | Linux amd64 |
+| Go version | 1.25.1 |
+| Go module version | Go 1.25.0 |
+| CGO | Enabled |
+| C compiler | GCC 13.3 |
+| Docker Engine | 29.9.3 |
+| Docker Compose | v5.7.1 |
+| Final integration commit | `c3d693e253e9cd345b35fa11049d1ebec42ac02d` |
+
+The final container runs used locally built Go and runtime base images because the build machine could not reach Docker Hub. Further details are in `evidence/final/container-environment.md`.
+
+## 3. Go Build and Automated Tests
+
+The following commands were run from the `source/` directory.
+
+| Command | Recorded result |
+|---|---|
+| `go mod verify` | All modules verified |
+| `go build ./...` | Passed |
+| `go test ./... -count=1 -timeout 60s` | All packages passed |
+| `go test -tags acceptance ./... -count=1 -timeout 60s` | All packages passed |
+| `go test -race -tags acceptance ./... -count=1 -timeout 120s` | 151 tests and subtests passed; zero failed |
+| `go vet ./...` | No findings |
+
+The final acceptance transcript also records successful race-enabled testing and targeted Week 6–10 tests.
+
+## 4. Week 6–10 Targeted Tests
+
+The final integration run included tests covering:
+
+- Week 6 event delivery, duplicate notification handling and bounded peer-send failures.
+- Week 7 upload, download, rejected uploads and concurrent uploads.
+- Week 8 deployment configuration, three-node startup, late startup and persistence.
+- Week 9 TLS, mutual TLS, identity checks, JWT roles and rejection of unauthenticated callers.
+- Week 10 persistent membership, restart behaviour, verified transfers, failed transfers, version conflicts, deterministic conflict resolution and equivocation detection.
+
+The targeted Week 6–10 test command completed successfully:
+
+`go test -race ./internal/app -run 'Week0[6-9]|Week10' -count=1 -v`
+
+All reported tests passed.
+
+## 5. Docker Compose and Secure Deployment
+
+The final integration run checked both Compose configurations.
+
+| Check | Recorded result |
+|---|---|
+| `docker compose config --quiet` | Valid |
+| `docker compose -f compose.secure.yaml config --quiet` | Valid |
+| Secure three-node image build | Passed |
+| Secure three-node startup | All three nodes healthy |
+| Secure container status | All three nodes running and healthy |
+
+The secure deployment used HTTPS, mutual TLS and JWT authentication.
+
+The public HTTPS endpoints were published on host ports 8441, 8442 and 8443. Internal gRPC and peer HTTPS communication used ports 9443 and 9444.
+
+## 6. Security Tests
+
+The recorded security checks included:
+
+- Requests without a JWT token.
+- Reader-role attempts to perform a writer operation.
+- Plaintext requests to the secure service.
+- Peer requests without a client certificate.
+- Certificate and node identity validation.
+- Unauthorised gRPC access.
+- Incomplete security configuration at startup.
+
+Unauthorised requests were rejected with the expected HTTP errors or TLS handshake failures.
+
+## 7. Membership, Transfer and Recovery Tests
+
+The final integration run recorded the following results:
+
+- All three nodes discovered their peers.
+- A file uploaded to node-a was verified on all three nodes using the same SHA-256 hash.
+- Concurrent writes converged to the same version and writer on all nodes.
+- When node-a stopped, nodes b and c continued operating.
+- After node-a restarted, it rejoined with a new incarnation.
+- Restarting node-b preserved its data and advanced its incarnation.
+- No partial temporary files were found in the node data volumes.
+- No credential strings were found in the recorded container logs.
+- The containers stopped cleanly.
+
+## 8. Conflict Resolution Tests
+
+The final conflict test used two writers with different content at the same version number.
+
+Both arrival orders were tested:
+
+1. Node-b arrived before node-c.
+2. Node-c arrived before node-b.
+
+In both cases, all three nodes converged on node-c's version 5 content.
+
+The equivocation tests also detected cases where the same writer and version were associated with different content.
+
+The detailed results are in `evidence/week10/conflict-run.txt`.
+
+## 9. Additional Historical Test Record
+
+`evidence/final/go-checks.txt` contains an earlier verification run at a different checkpoint and with Go 1.24.7 on Linux amd64.
+
+It records successful build, test, race detection, acceptance tests, static analysis and formatting checks. Its results are retained as historical evidence and are not combined with the final integration environment above.
+
+## 10. Limitations
+
+The recorded tests demonstrate the behaviour covered by the implemented test cases and deployment scenarios. They do not establish that every possible failure or network condition has been tested.
+
+The project evidence also documents that full message-history replication and live file-content replication are not implemented.
+
+Only the failure scenarios described in the evidence records should be treated as tested.
+
+## 11. Supporting Evidence
+
+The supporting records are:
+
+- `evidence/final/acceptance-run.txt` — final integration transcript.
+- `evidence/final/evidence-record.md` — final integration evidence summary.
+- `evidence/final/container-environment.md` — toolchain and container environment.
+- `evidence/final/go-checks.txt` — earlier Go verification run.
+- `evidence/week10/conflict-run.txt` — detailed conflict-resolution results.
+
+The results in this document describe recorded test runs; they should not be interpreted as a fresh test run on every machine or after subsequent source changes.

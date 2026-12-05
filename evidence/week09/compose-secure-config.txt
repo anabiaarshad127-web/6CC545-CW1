@@ -1,0 +1,278 @@
+# Rendered with empty placeholder files under ./secrets (only paths are shown; no key material).
+$ docker compose -f compose.secure.yaml config --quiet
+(valid)
+
+$ docker compose -f compose.secure.yaml config
+name: cw2-secure
+services:
+  node-a:
+    restart: "no"
+    environment:
+      CA_FILE: /run/secrets/ca.crt
+      DATA_DIR: /data
+      GRPC_ADDR: 0.0.0.0:9443
+      GRPC_ADVERTISE: node-a:9443
+      HTTP_ADDR: 0.0.0.0:8443
+      HTTP_ADVERTISE: https://node-a:8443
+      JWT_AUDIENCE: cw2-api
+      JWT_ISSUER: cw2-lab
+      JWT_KEY_FILE: /run/secrets/jwt.key
+      NODE_ID: node-a
+      PEER_ALLOWLIST: node-a,node-b,node-c
+      PEER_HTTP_ADDR: 0.0.0.0:9444
+      PEER_HTTP_ADVERTISE: https://node-a:9444
+      PEER_SEEDS: https://node-b:9444
+      SECURITY_MODE: required
+      TLS_CERT_FILE: /run/secrets/server.crt
+      TLS_KEY_FILE: /run/secrets/server.key
+    init: true
+    networks:
+      peers: null
+    read_only: true
+    secrets:
+      - source: ca
+        target: ca.crt
+      - source: jwt
+        target: jwt.key
+      - source: a-cert
+        target: server.crt
+      - source: a-key
+        target: server.key
+    stop_grace_period: 10s
+    tmpfs:
+      - /tmp
+    volumes:
+      - type: volume
+        source: data-a
+        target: /data
+        volume: {}
+    build:
+      context: <submission-root>
+      dockerfile: Dockerfile
+      args:
+        APP_PACKAGE: ./cmd/node
+        GO_IMAGE: golang:1.27.3-bookworm
+    healthcheck:
+      test:
+        - CMD
+        - /app/probe
+        - -url
+        - https://localhost:8443/healthz
+        - -ca
+        - /run/secrets/ca.crt
+      timeout: 3s
+      interval: 5s
+      retries: 6
+      start_period: 5s
+    ports:
+      - mode: ingress
+        host_ip: 127.0.0.1
+        target: 8443
+        published: "8441"
+        protocol: tcp
+  node-b:
+    restart: "no"
+    environment:
+      CA_FILE: /run/secrets/ca.crt
+      DATA_DIR: /data
+      GRPC_ADDR: 0.0.0.0:9443
+      GRPC_ADVERTISE: node-b:9443
+      HTTP_ADDR: 0.0.0.0:8443
+      HTTP_ADVERTISE: https://node-b:8443
+      JWT_AUDIENCE: cw2-api
+      JWT_ISSUER: cw2-lab
+      JWT_KEY_FILE: /run/secrets/jwt.key
+      NODE_ID: node-b
+      PEER_ALLOWLIST: node-a,node-b,node-c
+      PEER_HTTP_ADDR: 0.0.0.0:9444
+      PEER_HTTP_ADVERTISE: https://node-b:9444
+      PEER_SEEDS: https://node-c:9444
+      SECURITY_MODE: required
+      TLS_CERT_FILE: /run/secrets/server.crt
+      TLS_KEY_FILE: /run/secrets/server.key
+    init: true
+    networks:
+      peers: null
+    read_only: true
+    secrets:
+      - source: ca
+        target: ca.crt
+      - source: jwt
+        target: jwt.key
+      - source: b-cert
+        target: server.crt
+      - source: b-key
+        target: server.key
+    stop_grace_period: 10s
+    tmpfs:
+      - /tmp
+    volumes:
+      - type: volume
+        source: data-b
+        target: /data
+        volume: {}
+    build:
+      context: <submission-root>
+      dockerfile: Dockerfile
+      args:
+        APP_PACKAGE: ./cmd/node
+        GO_IMAGE: golang:1.27.3-bookworm
+    healthcheck:
+      test:
+        - CMD
+        - /app/probe
+        - -url
+        - https://localhost:8443/healthz
+        - -ca
+        - /run/secrets/ca.crt
+      timeout: 3s
+      interval: 5s
+      retries: 6
+      start_period: 5s
+    ports:
+      - mode: ingress
+        host_ip: 127.0.0.1
+        target: 8443
+        published: "8442"
+        protocol: tcp
+  node-c:
+    restart: "no"
+    environment:
+      CA_FILE: /run/secrets/ca.crt
+      DATA_DIR: /data
+      GRPC_ADDR: 0.0.0.0:9443
+      GRPC_ADVERTISE: node-c:9443
+      HTTP_ADDR: 0.0.0.0:8443
+      HTTP_ADVERTISE: https://node-c:8443
+      JWT_AUDIENCE: cw2-api
+      JWT_ISSUER: cw2-lab
+      JWT_KEY_FILE: /run/secrets/jwt.key
+      NODE_ID: node-c
+      PEER_ALLOWLIST: node-a,node-b,node-c
+      PEER_HTTP_ADDR: 0.0.0.0:9444
+      PEER_HTTP_ADVERTISE: https://node-c:9444
+      PEER_SEEDS: https://node-a:9444
+      SECURITY_MODE: required
+      TLS_CERT_FILE: /run/secrets/server.crt
+      TLS_KEY_FILE: /run/secrets/server.key
+    init: true
+    networks:
+      peers: null
+    read_only: true
+    secrets:
+      - source: ca
+        target: ca.crt
+      - source: jwt
+        target: jwt.key
+      - source: c-cert
+        target: server.crt
+      - source: c-key
+        target: server.key
+    stop_grace_period: 10s
+    tmpfs:
+      - /tmp
+    volumes:
+      - type: volume
+        source: data-c
+        target: /data
+        volume: {}
+    build:
+      context: <submission-root>
+      dockerfile: Dockerfile
+      args:
+        APP_PACKAGE: ./cmd/node
+        GO_IMAGE: golang:1.27.3-bookworm
+    healthcheck:
+      test:
+        - CMD
+        - /app/probe
+        - -url
+        - https://localhost:8443/healthz
+        - -ca
+        - /run/secrets/ca.crt
+      timeout: 3s
+      interval: 5s
+      retries: 6
+      start_period: 5s
+    ports:
+      - mode: ingress
+        host_ip: 127.0.0.1
+        target: 8443
+        published: "8443"
+        protocol: tcp
+networks:
+  peers:
+    name: cw2-secure_peers
+    driver: bridge
+volumes:
+  data-a:
+    name: cw2-secure_data-a
+  data-b:
+    name: cw2-secure_data-b
+  data-c:
+    name: cw2-secure_data-c
+secrets:
+  a-cert:
+    name: cw2-secure_a-cert
+    file: <submission-root>/secrets/node-a/server.crt
+  a-key:
+    name: cw2-secure_a-key
+    file: <submission-root>/secrets/node-a/server.key
+  b-cert:
+    name: cw2-secure_b-cert
+    file: <submission-root>/secrets/node-b/server.crt
+  b-key:
+    name: cw2-secure_b-key
+    file: <submission-root>/secrets/node-b/server.key
+  c-cert:
+    name: cw2-secure_c-cert
+    file: <submission-root>/secrets/node-c/server.crt
+  c-key:
+    name: cw2-secure_c-key
+    file: <submission-root>/secrets/node-c/server.key
+  ca:
+    name: cw2-secure_ca
+    file: <submission-root>/secrets/ca.crt
+  jwt:
+    name: cw2-secure_jwt
+    file: <submission-root>/secrets/jwt.key
+x-env:
+  CA_FILE: /run/secrets/ca.crt
+  DATA_DIR: /data
+  GRPC_ADDR: 0.0.0.0:9443
+  HTTP_ADDR: 0.0.0.0:8443
+  JWT_AUDIENCE: cw2-api
+  JWT_ISSUER: cw2-lab
+  JWT_KEY_FILE: /run/secrets/jwt.key
+  PEER_ALLOWLIST: node-a,node-b,node-c
+  PEER_HTTP_ADDR: 0.0.0.0:9444
+  SECURITY_MODE: required
+  TLS_CERT_FILE: /run/secrets/server.crt
+  TLS_KEY_FILE: /run/secrets/server.key
+x-node:
+  build:
+    args:
+      APP_PACKAGE: ./cmd/node
+      GO_IMAGE: golang:1.27.3-bookworm
+    context: .
+    dockerfile: Dockerfile
+  healthcheck:
+    interval: 5s
+    retries: 6
+    start_period: 5s
+    test:
+      - CMD
+      - /app/probe
+      - -url
+      - https://localhost:8443/healthz
+      - -ca
+      - /run/secrets/ca.crt
+    timeout: 3s
+  init: true
+  networks:
+    - peers
+  read_only: true
+  restart: "no"
+  stop_grace_period: 10s
+  tmpfs:
+    - /tmp

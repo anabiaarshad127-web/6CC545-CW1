@@ -1,0 +1,7 @@
+# First full race run during Week 7, before the shutdown fix (kept as failure evidence)
+$ go test -race ./... -count=1 -timeout 60s
+ok  	example.edu/6cc545/cw1/examples/firstfunction	1.018s
+--- FAIL: TestWeek07_ConcurrentUploadsThroughTheNode (2.05s)
+    events_test.go:61: node-a stopped with HTTP shutdown: context deadline exceeded
+FAIL
+FAIL	example.edu/6cc545/cw1/internal/app	2.760s

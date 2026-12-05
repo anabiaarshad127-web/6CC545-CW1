@@ -1,0 +1,31 @@
+# CW1 baseline before Week 6 (commit 3347b9880bde2aaa368975efd98c0098341af4ef)
+$ go version
+go version go1.24.7 linux/amd64
+$ go env GOOS GOARCH CGO_ENABLED CC GOMOD
+linux
+amd64
+1
+gcc
+/tmp/base/source/go.mod
+$ cc --version | head -1
+cc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+$ go mod verify
+all modules verified
+$ go build ./...
+(no output)
+$ go test ./... -count=1 -timeout 60s
+?   	example.edu/6cc545/cw1/api/files/v1	[no test files]
+?   	example.edu/6cc545/cw1/cmd/ipcclient	[no test files]
+?   	example.edu/6cc545/cw1/cmd/node	[no test files]
+?   	example.edu/6cc545/cw1/cmd/request	[no test files]
+ok  	example.edu/6cc545/cw1/examples/firstfunction	0.003s
+?   	example.edu/6cc545/cw1/examples/jsonmodel	[no test files]
+ok  	example.edu/6cc545/cw1/internal/app	0.007s
+ok  	example.edu/6cc545/cw1/internal/config	0.004s
+ok  	example.edu/6cc545/cw1/internal/httpapi	0.005s
+ok  	example.edu/6cc545/cw1/internal/ipc	1.925s
+ok  	example.edu/6cc545/cw1/internal/model	0.003s
+ok  	example.edu/6cc545/cw1/internal/rpcfiles	0.008s
+ok  	example.edu/6cc545/cw1/internal/state	0.004s
+$ go vet ./...
+(no output)

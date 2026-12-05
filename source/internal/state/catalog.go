@@ -60,3 +60,28 @@ func (c *Catalog) Snapshot() []model.FileMetadata {
 
 	return files
 }
+
+// Upsert validates one record and adds or replaces it by name (Week 6
+// metadata registration). It reports whether the name was new.
+func (c *Catalog) Upsert(f model.FileMetadata) (bool, error) {
+	if err := f.Validate(); err != nil {
+		return false, err
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for i := range c.files {
+		if c.files[i].Name == f.Name {
+			c.files[i] = f
+			return false, nil
+		}
+	}
+	if len(c.files) >= MaxFiles {
+		return false, fmt.Errorf("catalogue full (%d entries)", MaxFiles)
+	}
+	c.files = append(c.files, f)
+	sort.Slice(c.files, func(i, j int) bool { return c.files[i].Name < c.files[j].Name })
+	return true, nil
+}
+
+// MaxFiles bounds the in-memory catalogue.
+const MaxFiles = 1000

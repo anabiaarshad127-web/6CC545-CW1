@@ -1,0 +1,103 @@
+# Commit under test: 4a41ddf38ee6b2f22d558b8e16924c9808e31b4e (working tree of the checkpoint)
+$ go version
+go version go1.24.7 linux/amd64
+$ go env GOOS GOARCH CGO_ENABLED CC
+linux amd64 1 gcc 
+$ cc --version | head -1
+cc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+
+$ sh scripts/check-cw2.sh smoke
+ok  	example.edu/6cc545/cw1/internal/events	0.720s
+ok  	example.edu/6cc545/cw1/internal/storage	0.282s
+
+$ go test -tags acceptance ./internal/events ./internal/storage -count=1 -timeout 30s -v
+--- PASS: TestWeek06_FanOutIsNotWorkSharing (0.00s)
+--- PASS: TestWeek06_DrainAfterCancel (0.00s)
+--- PASS: TestWeek06_PublishWhileSubscribersJoinAndLeave (0.29s)
+--- PASS: TestWeek06_ForwardFailedPeerIsRetriedThenDropped (0.34s)
+--- PASS: TestWeek06_ForwardRetrySucceedsAndStopsOnClose (0.00s)
+--- PASS: TestWeek06_EventValidation (0.00s)
+--- PASS: TestTwoSubscribersAndTopics (0.00s)
+--- PASS: TestSlowSubscriberDropsNewest (0.00s)
+--- PASS: TestCancelAndCloseAreIdempotent (0.00s)
+--- PASS: TestPublishCancelCloseConcurrent (0.00s)
+--- PASS: TestInvalidEventRejected (0.00s)
+--- PASS: TestForwardDeliversThenCancels (0.00s)
+--- PASS: TestScaffoldAllocation (0.00s)
+ok  	example.edu/6cc545/cw1/internal/events	0.640s
+--- PASS: TestPortableNames (0.00s)
+--- PASS: TestCommitRoundTripAndIsolation (0.00s)
+--- PASS: TestRejectedWritePreservesCommittedFile (0.00s)
+--- PASS: TestCancellationAndAbsentFile (0.00s)
+--- PASS: TestConcurrentSameNameConsistentSnapshot (0.01s)
+--- PASS: TestRecoverCommittedData (0.00s)
+--- PASS: TestScaffoldDirectory (0.00s)
+--- PASS: TestWeek07_FailedWritesPreservePreviousVersion (0.00s)
+--- PASS: TestWeek07_ZeroByteFileHasARealDigest (0.00s)
+--- PASS: TestWeek07_UnsafeNamesOnEveryPath (0.00s)
+--- PASS: TestWeek07_OpenReaderKeepsItsVersion (0.00s)
+--- PASS: TestWeek07_ConcurrentReadersAndWriters (0.25s)
+--- PASS: TestWeek07_CancellationReleasesTheStore (0.00s)
+--- PASS: TestWeek08_RecoverAfterRestart (0.00s)
+--- PASS: TestWeek08_RecoverHashesActualContent (0.00s)
+ok  	example.edu/6cc545/cw1/internal/storage	0.295s
+
+$ go test -race -tags acceptance ./internal/storage -count=1 -timeout 60s
+ok  	example.edu/6cc545/cw1/internal/storage	1.384s
+
+$ go test -race ./internal/app ./internal/storage -run Week08 -count=1 -v
+--- PASS: TestWeek08_EnvironmentConfigurationAndPrecedence (0.00s)
+--- PASS: TestWeek08_DeploymentRules (0.00s)
+--- PASS: TestWeek08_ThreeNodesSeedsAndLateStart (2.03s)
+--- PASS: TestWeek08_PersistenceAndIsolation (0.04s)
+ok  	example.edu/6cc545/cw1/internal/app	3.087s
+--- PASS: TestWeek08_RecoverAfterRestart (0.00s)
+--- PASS: TestWeek08_RecoverHashesActualContent (0.00s)
+ok  	example.edu/6cc545/cw1/internal/storage	1.018s
+
+$ go test ./... -count=1 -timeout 60s
+?   	example.edu/6cc545/cw1/api/files/v1	[no test files]
+?   	example.edu/6cc545/cw1/cmd/deploycheck	[no test files]
+?   	example.edu/6cc545/cw1/cmd/eventdemo	[no test files]
+?   	example.edu/6cc545/cw1/cmd/ipcclient	[no test files]
+?   	example.edu/6cc545/cw1/cmd/node	[no test files]
+?   	example.edu/6cc545/cw1/cmd/probe	[no test files]
+?   	example.edu/6cc545/cw1/cmd/request	[no test files]
+ok  	example.edu/6cc545/cw1/examples/firstfunction	0.002s
+?   	example.edu/6cc545/cw1/examples/jsonmodel	[no test files]
+ok  	example.edu/6cc545/cw1/internal/app	2.785s
+ok  	example.edu/6cc545/cw1/internal/config	0.006s
+ok  	example.edu/6cc545/cw1/internal/events	0.454s
+ok  	example.edu/6cc545/cw1/internal/httpapi	0.005s
+ok  	example.edu/6cc545/cw1/internal/ipc	1.925s
+ok  	example.edu/6cc545/cw1/internal/model	0.003s
+ok  	example.edu/6cc545/cw1/internal/rpcfiles	0.011s
+ok  	example.edu/6cc545/cw1/internal/state	0.005s
+ok  	example.edu/6cc545/cw1/internal/storage	0.205s
+
+$ go test -race ./... -count=1 -timeout 120s
+ok  	example.edu/6cc545/cw1/examples/firstfunction	1.014s
+ok  	example.edu/6cc545/cw1/internal/app	4.875s
+ok  	example.edu/6cc545/cw1/internal/config	1.015s
+ok  	example.edu/6cc545/cw1/internal/events	1.561s
+ok  	example.edu/6cc545/cw1/internal/httpapi	1.024s
+ok  	example.edu/6cc545/cw1/internal/ipc	2.937s
+ok  	example.edu/6cc545/cw1/internal/model	1.015s
+ok  	example.edu/6cc545/cw1/internal/rpcfiles	1.025s
+ok  	example.edu/6cc545/cw1/internal/state	1.018s
+ok  	example.edu/6cc545/cw1/internal/storage	1.364s
+
+$ go test -race -tags acceptance ./... -count=1 -timeout 120s
+ok  	example.edu/6cc545/cw1/examples/firstfunction	1.012s
+ok  	example.edu/6cc545/cw1/internal/app	3.827s
+ok  	example.edu/6cc545/cw1/internal/config	1.014s
+ok  	example.edu/6cc545/cw1/internal/events	1.566s
+ok  	example.edu/6cc545/cw1/internal/httpapi	1.018s
+ok  	example.edu/6cc545/cw1/internal/ipc	2.940s
+ok  	example.edu/6cc545/cw1/internal/model	1.013s
+ok  	example.edu/6cc545/cw1/internal/rpcfiles	1.022s
+ok  	example.edu/6cc545/cw1/internal/state	1.019s
+ok  	example.edu/6cc545/cw1/internal/storage	1.365s
+
+$ go vet ./... && gofmt -l .
+(no output)

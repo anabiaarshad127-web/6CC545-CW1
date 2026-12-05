@@ -1,0 +1,32 @@
+# Two node processes on loopback. Each notifies the other over the CW1 TCP transport (closed local lab).
+$ node -id node-b -http 127.0.0.1:8082 -tcp 127.0.0.1:7002 -notify 127.0.0.1:7001
+$ node -id node-a -http 127.0.0.1:8081 -tcp 127.0.0.1:7001 -notify 127.0.0.1:7002
+
+$ curl -s -i -X POST http://127.0.0.1:8081/v1/files -H "Content-Type: application/json" --data '{"name":"../escape.txt","size":22,"sha256":"11056dff69c8468787e89fffbd6fae9622d57995d0a2a92161206b274521a2bc","modified_unix":1764633600}'   # invalid name
+HTTP/1.1 400 Bad Request
+{"error":"invalid_file_metadata"}
+
+$ curl -s -i -X POST http://127.0.0.1:8081/v1/files -H "Content-Type: application/json" --data '{"name":"notes.txt","size":22,"sha256":"11056dff69c8468787e89fffbd6fae9622d57995d0a2a92161206b274521a2bc","modified_unix":1764633600}'
+HTTP/1.1 201 Created
+{"event_id":"node-a-dnaea1wbfk27-1","file":{"name":"notes.txt","size":22,"sha256":"11056dff69c8468787e89fffbd6fae9622d57995d0a2a92161206b274521a2bc","modified_unix":1764633600}}
+
+$ curl -s http://127.0.0.1:8081/v1/events
+{"events":[{"ID":"node-a-dnaea1wbfk27-1","Kind":"file.added","Origin":"node-a","Name":"notes.txt"}],"stats":{"consumed_by_counter":{"file.added":1},"forward_dropped":0,"forward_retried":0,"forward_sent":1,"publish_failed":0,"queue_delivered":3,"queue_dropped":0,"subscribers":5}}
+
+$ curl -s http://127.0.0.1:8082/v1/events
+{"events":[{"ID":"node-a-dnaea1wbfk27-1","Kind":"peer.file.added","Origin":"node-a","Name":"notes.txt"}],"stats":{"consumed_by_counter":{"peer.file.added":1},"forward_dropped":0,"forward_retried":0,"forward_sent":0,"publish_failed":0,"queue_delivered":2,"queue_dropped":0,"subscribers":5}}
+
+# node-a audit consumer (structured log, metadata only):
+{"time":"2026-12-02T21:41:17.468005253+05:00","level":"INFO","msg":"event","node":"node-a","id":"node-a-dnaea1wbfk27-1","kind":"file.added","origin":"node-a","name":"notes.txt"}
+# node-b audit consumer:
+{"time":"2026-12-02T21:41:17.469372999+05:00","level":"INFO","msg":"event","node":"node-b","id":"node-a-dnaea1wbfk27-1","kind":"peer.file.added","origin":"node-a","name":"notes.txt"}
+
+$ kill -INT <node-b>; register another file on node-a while node-b is down
+2026/12/02 21:41:17 node=node-b stopped cleanly
+$ curl -s -o /dev/null -w "HTTP %{http_code} in %{time_total}s" -X POST http://127.0.0.1:8081/v1/files ... later.txt
+HTTP 201 in 0.001169s
+$ curl -s "http://127.0.0.1:8081/v1/events?kind=file.added"   # after the retry window (3 attempts x 2 s + backoff)
+{"events":[{"ID":"node-a-dnaea1wbfk27-1","Kind":"file.added","Origin":"node-a","Name":"notes.txt"},{"ID":"node-a-dnaea1wbfk27-2","Kind":"file.added","Origin":"node-a","Name":"later.txt"}],"stats":{"consumed_by_counter":{"file.added":2},"forward_dropped":1,"forward_retried":2,"forward_sent":1,"publish_failed":0,"queue_delivered":6,"queue_dropped":0,"subscribers":5}}
+
+$ kill -INT <node-a>
+2026/12/02 21:41:26 node=node-a stopped cleanly

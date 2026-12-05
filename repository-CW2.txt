@@ -1,0 +1,5 @@
+Repository URL: https://github.com/username/name.git
+
+Final tag: 
+
+Verified integration commit: 

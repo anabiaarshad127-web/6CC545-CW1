@@ -1,0 +1,258 @@
+Date: 2026-12-04T22:05:55Z  Commit: f0c94c86ccb56140a715f81e1b4efe13fb920191
+WARNING: uncommitted changes outside evidence/:
+ M implementation-log.md
+ M source/cmd/node/main.go
+ M source/cmd/request/main.go
+ M source/go.mod
+ M source/go.sum
+ M source/internal/app/app.go
+ M source/internal/app/stage.go
+ M source/internal/config/config.go
+ M source/internal/httpapi/remote.go
+ M source/internal/ipc/network.go
+ M source/internal/ipc/protocol.go
+ M source/internal/model/model.go
+ M source/internal/rpcfiles/client.go
+ M source/internal/rpcfiles/service.go
+ M source/internal/state/catalog.go
+ M source/internal/state/registry.go
+ M source/scripts/run-node-a.sh
+ M source/scripts/run-node-b.sh
+?? .dockerignore
+?? .env.example
+?? .gitignore
+?? Dockerfile
+?? README-CW2.md
+?? compose.secure.yaml
+?? compose.yaml
+?? docs/CW2-api-and-protocols.md
+?? docs/CW2-test-results.txt
+?? docs/acceptance-matrix.md
+?? docs/cw2-architecture.png
+?? docs/deployment.md
+?? docs/threat-model.md
+?? evidence-record.md
+?? repository-CW2.txt
+?? scripts/
+?? source/DEPENDENCIES_CW2.md
+?? source/NOTICE_CW2.md
+?? source/cmd/deploycheck/
+?? source/cmd/devcert/
+?? source/cmd/devtoken/
+?? source/cmd/eventdemo/
+?? source/cmd/probe/
+?? source/docs/cw2-integration.md
+?? source/docs/evidence-record-cw2.md
+?? source/internal/app/cluster.go
+?? source/internal/app/cluster_test.go
+?? source/internal/app/deploy_test.go
+?? source/internal/app/diagnostics.go
+?? source/internal/app/diagnostics_test.go
+?? source/internal/app/durable.go
+?? source/internal/app/events.go
+?? source/internal/app/events_test.go
+?? source/internal/app/files.go
+?? source/internal/app/secure.go
+?? source/internal/app/secure_test.go
+?? source/internal/app/seeds.go
+?? source/internal/app/storage_test.go
+?? source/internal/app/tiebreak_test.go
+?? source/internal/app/versions.go
+?? source/internal/events/
+?? source/internal/ipc/concurrency_test.go
+?? source/internal/membership/
+?? source/internal/rpcfiles/secure.go
+?? source/internal/security/
+?? source/internal/storage/
+?? source/internal/syncstate/
+?? source/internal/testpki/
+?? source/internal/transfer/
+?? source/scripts/check-cw2.ps1
+?? source/scripts/check-cw2.sh
+
+$ go env GOVERSION
+go1.27.1
+
+$ docker compose version
+Docker Compose version v5.8.1
+(reader and writer tokens issued into a private temp folder; not printed)
+
+node-b's final content sha256 e662176502359ca9b5a1464ecdb8fbbe439e193148d6540ab060981108588de6
+node-c's final content sha256 929dbd483c4b69ec128a78b4f3a54d1b08bb9bc5ea3761e93e3245c76d4ab3cf
+expected winner on every node: version 5, writer node-c (equal versions, node-c > node-b)
+
+$ docker compose -p cw2-conflict -f compose.secure.yaml build
+ Image cw2-conflict-node-c Building 
+ Image cw2-conflict-node-a Building 
+ Image cw2-conflict-node-b Building 
+ Image cw2-conflict-node-a Built 
+ Image cw2-conflict-node-b Built 
+ Image cw2-conflict-node-c Built 
+built
+
+################ Run A: arrival order node-b then node-c
+
+$ docker compose -p cw2-conflict -f compose.secure.yaml down -v   # new, empty volumes for this run
+ok
+
+$ docker compose -p cw2-conflict -f compose.secure.yaml up -d node-b   # alone: its seed is not running
+ Container cw2-conflict-node-b-1 Started 
+ok: 1 healthy
+PUT same.txt on node-b -> 201
+PUT same.txt on node-b -> 200
+PUT same.txt on node-b -> 200
+PUT same.txt on node-b -> 200
+PUT same.txt on node-b -> 200
+node-b same.txt version 5 writer node-b sha256 e662176502359ca9 | clock 5 | quarantine 0
+
+$ docker compose -p cw2-conflict -f compose.secure.yaml stop node-b
+ Container cw2-conflict-node-b-1 Stopped 
+
+$ docker compose -p cw2-conflict -f compose.secure.yaml up -d node-c   # alone: its seed is not running
+ Container cw2-conflict-node-c-1 Started 
+ok: 1 healthy
+PUT same.txt on node-c -> 201
+PUT same.txt on node-c -> 200
+PUT same.txt on node-c -> 200
+PUT same.txt on node-c -> 200
+PUT same.txt on node-c -> 200
+node-c same.txt version 5 writer node-c sha256 929dbd483c4b69ec | clock 5 | quarantine 0
+
+$ docker compose -p cw2-conflict -f compose.secure.yaml stop node-c
+ Container cw2-conflict-node-c-1 Stopped 
+
+$ docker compose -p cw2-conflict -f compose.secure.yaml up -d node-a   # starts empty
+ Container cw2-conflict-node-a-1 Started 
+ok: 1 healthy
+node-a same.txt absent | clock 0 | quarantine 0
+
+$ docker compose -p cw2-conflict -f compose.secure.yaml start node-b
+ Container cw2-conflict-node-b-1 Started 
+ok: 2 healthy
+node-a same.txt version 5 writer node-b sha256 e662176502359ca9 | clock 5 | quarantine 0
+node-a content: content written by node-b at version 5
+
+$ docker compose -p cw2-conflict -f compose.secure.yaml start node-c
+ Container cw2-conflict-node-c-1 Started 
+ok: 3 healthy
+all three nodes hold node-c's copy
+node-a same.txt version 5 writer node-c sha256 929dbd483c4b69ec | clock 5 | quarantine 0
+node-b same.txt version 5 writer node-c sha256 929dbd483c4b69ec | clock 5 | quarantine 0
+node-c same.txt version 5 writer node-c sha256 929dbd483c4b69ec | clock 5 | quarantine 0
+node-a content: content written by node-c at version 5
+node-b content: content written by node-c at version 5
+node-c content: content written by node-c at version 5
+
+$ two more anti-entropy rounds: the decision is stable
+node-a same.txt version 5 writer node-c sha256 929dbd483c4b69ec | clock 5 | quarantine 0
+node-b same.txt version 5 writer node-c sha256 929dbd483c4b69ec | clock 5 | quarantine 0
+node-c same.txt version 5 writer node-c sha256 929dbd483c4b69ec | clock 5 | quarantine 0
+
+$ decisions in the logs
+node-a <- node-b same.txt version 5 writer node-b e662176502359ca9
+node-a <- node-c same.txt version 5 writer node-c 929dbd483c4b69ec
+node-b <- node-c same.txt version 5 writer node-c 929dbd483c4b69ec
+
+$ docker compose -p cw2-conflict -f compose.secure.yaml stop
+ Container cw2-conflict-node-a-1 Stopped 
+
+################ Run B: arrival order node-c then node-b
+
+$ docker compose -p cw2-conflict -f compose.secure.yaml down -v   # new, empty volumes for this run
+ok
+
+$ docker compose -p cw2-conflict -f compose.secure.yaml up -d node-b   # alone: its seed is not running
+ Container cw2-conflict-node-b-1 Started 
+ok: 1 healthy
+PUT same.txt on node-b -> 201
+PUT same.txt on node-b -> 200
+PUT same.txt on node-b -> 200
+PUT same.txt on node-b -> 200
+PUT same.txt on node-b -> 200
+node-b same.txt version 5 writer node-b sha256 e662176502359ca9 | clock 5 | quarantine 0
+
+$ docker compose -p cw2-conflict -f compose.secure.yaml stop node-b
+ Container cw2-conflict-node-b-1 Stopped 
+
+$ docker compose -p cw2-conflict -f compose.secure.yaml up -d node-c   # alone: its seed is not running
+ Container cw2-conflict-node-c-1 Started 
+ok: 1 healthy
+PUT same.txt on node-c -> 201
+PUT same.txt on node-c -> 200
+PUT same.txt on node-c -> 200
+PUT same.txt on node-c -> 200
+PUT same.txt on node-c -> 200
+node-c same.txt version 5 writer node-c sha256 929dbd483c4b69ec | clock 5 | quarantine 0
+
+$ docker compose -p cw2-conflict -f compose.secure.yaml stop node-c
+ Container cw2-conflict-node-c-1 Stopped 
+
+$ docker compose -p cw2-conflict -f compose.secure.yaml up -d node-a   # starts empty
+ Container cw2-conflict-node-a-1 Started 
+ok: 1 healthy
+node-a same.txt absent | clock 0 | quarantine 0
+
+$ docker compose -p cw2-conflict -f compose.secure.yaml start node-c
+ Container cw2-conflict-node-c-1 Started 
+ok: 2 healthy
+node-a same.txt version 5 writer node-c sha256 929dbd483c4b69ec | clock 5 | quarantine 0
+node-a content: content written by node-c at version 5
+
+$ docker compose -p cw2-conflict -f compose.secure.yaml start node-b
+ Container cw2-conflict-node-b-1 Started 
+ok: 3 healthy
+all three nodes hold node-c's copy
+node-a same.txt version 5 writer node-c sha256 929dbd483c4b69ec | clock 5 | quarantine 0
+node-b same.txt version 5 writer node-c sha256 929dbd483c4b69ec | clock 5 | quarantine 0
+node-c same.txt version 5 writer node-c sha256 929dbd483c4b69ec | clock 5 | quarantine 0
+node-a content: content written by node-c at version 5
+node-b content: content written by node-c at version 5
+node-c content: content written by node-c at version 5
+
+$ two more anti-entropy rounds: the decision is stable
+node-a same.txt version 5 writer node-c sha256 929dbd483c4b69ec | clock 5 | quarantine 0
+node-b same.txt version 5 writer node-c sha256 929dbd483c4b69ec | clock 5 | quarantine 0
+node-c same.txt version 5 writer node-c sha256 929dbd483c4b69ec | clock 5 | quarantine 0
+
+$ decisions in the logs
+node-b <- node-c same.txt version 5 writer node-c 929dbd483c4b69ec
+node-a <- node-c same.txt version 5 writer node-c 929dbd483c4b69ec
+
+$ docker compose -p cw2-conflict -f compose.secure.yaml stop
+ Container cw2-conflict-node-c-1 Stopped 
+
+$ docker compose -p cw2-conflict -f compose.secure.yaml down -v
+ok
+
+################ Equivocation: same writer, same version, different content
+(an honest node never produces this, so it is driven through the node's own version book and planner)
+
+$ go test ./internal/app ./internal/syncstate -run 'EqualVersionFive|SameWriterSameVersion' -count=1 -v
+    tiebreak_test.go:75: isolated node-b: same.txt version 5 writer node-b sha256 e662176502359ca9
+    tiebreak_test.go:75: isolated node-c: same.txt version 5 writer node-c sha256 929dbd483c4b69ec
+    tiebreak_test.go:84: after node-b arrived         node-a: version 5 writer node-b sha256 e662176502359ca9 content "content written by node-b at version 5\n"
+    tiebreak_test.go:95: after node-c arrived         node-a: version 5 writer node-c sha256 929dbd483c4b69ec content "content written by node-c at version 5\n"
+    tiebreak_test.go:95: after node-c arrived         node-b: version 5 writer node-c sha256 929dbd483c4b69ec content "content written by node-c at version 5\n"
+    tiebreak_test.go:95: after node-c arrived         node-c: version 5 writer node-c sha256 929dbd483c4b69ec content "content written by node-c at version 5\n"
+    tiebreak_test.go:75: isolated node-b: same.txt version 5 writer node-b sha256 e662176502359ca9
+    tiebreak_test.go:75: isolated node-c: same.txt version 5 writer node-c sha256 929dbd483c4b69ec
+    tiebreak_test.go:84: after node-c arrived         node-a: version 5 writer node-c sha256 929dbd483c4b69ec content "content written by node-c at version 5\n"
+    tiebreak_test.go:95: after node-b arrived         node-a: version 5 writer node-c sha256 929dbd483c4b69ec content "content written by node-c at version 5\n"
+    tiebreak_test.go:95: after node-b arrived         node-b: version 5 writer node-c sha256 929dbd483c4b69ec content "content written by node-c at version 5\n"
+    tiebreak_test.go:95: after node-b arrived         node-c: version 5 writer node-c sha256 929dbd483c4b69ec content "content written by node-c at version 5\n"
+--- PASS: TestWeek10_EqualVersionFiveWriterTieBreakBothOrders (0.69s)
+    --- PASS: TestWeek10_EqualVersionFiveWriterTieBreakBothOrders/arrival_node-b_then_node-c (0.37s)
+    --- PASS: TestWeek10_EqualVersionFiveWriterTieBreakBothOrders/arrival_node-c_then_node-b (0.32s)
+    tiebreak_test.go:127: held (5, node-c, d28c9763333bef6a), offered (5, node-c, 7060fbcde8600913): error "same writer and version disagree: eq.txt version 5 by node-c", fetched false, file now "node-c version 5, content X\n", quarantined 1
+    tiebreak_test.go:127: held (5, node-c, 7060fbcde8600913), offered (5, node-c, d28c9763333bef6a): error "same writer and version disagree: eq.txt version 5 by node-c", fetched false, file now "node-c version 5, content Y\n", quarantined 1
+--- PASS: TestWeek10_SameWriterSameVersionDifferentContentIsEquivocation (0.06s)
+PASS
+ok  	example.edu/6cc545/cw1/internal/app	1.705s
+    order_test.go:90: held node-b v5, received node-c v5 -> keep node-c v5
+    order_test.go:90: held node-c v5, received node-b v5 -> keep node-c v5
+    order_test.go:98: held node-c v5 cccc..., received node-c v5 dddd... -> conflicts 1 err <nil>
+    order_test.go:98: held node-c v5 dddd..., received node-c v5 cccc... -> conflicts 1 err <nil>
+--- PASS: TestEqualVersionFiveTieBreakAndEquivocation (0.00s)
+PASS
+ok  	example.edu/6cc545/cw1/internal/syncstate	1.510s
+done
