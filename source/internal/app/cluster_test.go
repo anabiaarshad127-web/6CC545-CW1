@@ -111,11 +111,14 @@ func TestWeek10_ThreeNodesMembershipTransferAndSeedLoss(t *testing.T) {
 		t.Fatalf("PUT: %d", code)
 	}
 	for _, n := range []secNode{b, c} {
-		waitFor(t, n.id+" receives w10.txt", func() bool { code, got := content(t, l, n, "w10.txt"); return code == 200 && got == string(data) })
-		v, _ := versionOf(syncOf(t, l, n), "w10.txt")
-		if v.WriterID != "node-a" || v.Version != 1 || v.SHA256 != hexSum(data) {
-			t.Fatalf("%s version record %+v", n.id, v)
-		}
+		waitFor(t, n.id+" receives w10.txt and its version record", func() bool {
+			code, got := content(t, l, n, "w10.txt")
+			if code != http.StatusOK || got != string(data) {
+				return false
+			}
+			v, ok := versionOf(syncOf(t, l, n), "w10.txt")
+			return ok && v.WriterID == "node-a" && v.Version == 1 && v.SHA256 == hexSum(data)
+		})
 	}
 
 	// Stop the original seed. b and c keep exchanging data.

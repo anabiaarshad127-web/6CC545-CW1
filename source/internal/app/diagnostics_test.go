@@ -50,7 +50,14 @@ func TestFinal_DiagnosticSnapshot(t *testing.T) {
 	if code := putFile(t, l.apiClient(), a.base(), l.token(t, "student", "writer"), "d.txt", data); code != http.StatusCreated {
 		t.Fatalf("PUT: %d", code)
 	}
-	waitFor(t, "node-b receives d.txt", func() bool { code, got := content(t, l, b, "d.txt"); return code == 200 && got == string(data) })
+	waitFor(t, "node-b receives d.txt and catalogue updates", func() bool {
+		code, got := content(t, l, b, "d.txt")
+		if code != 200 || got != string(data) {
+			return false
+		}
+		v := diagOf(t, l, b)
+		return v.Files.Stored == 1 && v.Files.Bytes == int64(len(data))
+	})
 
 	v := diagOf(t, l, b)
 	if v.NodeID != "node-b" || v.Peers.Known != 1 || v.Peers.Available != 1 || len(v.Peers.List) != 1 || v.Peers.List[0].ID != "node-a" || !v.Peers.List[0].Available {

@@ -80,7 +80,11 @@ func TestWeek10_EqualVersionFiveWriterTieBreakBothOrders(t *testing.T) {
 			first, second := nodes[order[0]], nodes[order[1]]
 			want1 := map[string][]byte{"node-b": fromB, "node-c": fromC}[first.id]
 			defer l.runSecure(t, l.clusterArgs(first, "https://"+a.peer))()
-			waitFor(t, "node-a receives "+first.id+"'s version", func() bool { _, got := content(t, l, a, "same.txt"); return got == string(want1) })
+			waitFor(t, "node-a receives "+first.id+"'s version and record", func() bool {
+				code, got := content(t, l, a, "same.txt")
+				v, ok := versionOf(syncOf(t, l, a), "same.txt")
+				return code == 200 && got == string(want1) && ok && v.Version == 5 && v.WriterID == first.id && v.SHA256 == hexSum(want1)
+			})
 			v := logRecord(t, l, a, "same.txt", "after "+first.id+" arrived")
 			if v.Version != 5 || v.WriterID != first.id {
 				t.Fatalf("first arrival: %+v", v)
@@ -89,7 +93,11 @@ func TestWeek10_EqualVersionFiveWriterTieBreakBothOrders(t *testing.T) {
 			defer l.runSecure(t, l.clusterArgs(second, "https://"+a.peer))()
 			for _, n := range []secNode{a, nodes["node-b"], nodes["node-c"]} {
 				n := n
-				waitFor(t, n.id+" holds node-c's copy", func() bool { _, got := content(t, l, n, "same.txt"); return got == string(fromC) })
+				waitFor(t, n.id+" holds node-c's copy and record", func() bool {
+					code, got := content(t, l, n, "same.txt")
+					v, ok := versionOf(syncOf(t, l, n), "same.txt")
+					return code == 200 && got == string(fromC) && ok && v.Version == 5 && v.WriterID == "node-c" && v.SHA256 == hexSum(fromC)
+				})
 			}
 			for _, id := range []string{"node-a", "node-b", "node-c"} {
 				v := logRecord(t, l, nodes[id], "same.txt", "after "+second.id+" arrived")

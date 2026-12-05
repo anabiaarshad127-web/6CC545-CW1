@@ -2,7 +2,7 @@
 
 **Week:** Week 6, Tasks 6.1 to 6.8 (CW2-AT1; shutdown supports CW2-AT7; the CW1 baseline supports CW2-RT0)
 
-**Repository URL:** private repository named in `repository.txt`
+**Repository URL:** `https://github.com/anabiaarshad127-web/6CC545-CW1.git` (private repository)
 
 **Immutable tag:** `week06`
 

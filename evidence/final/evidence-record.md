@@ -6,7 +6,7 @@ Final integration after Week 10 (CW2-RT0, CW2-AT1 to CW2-AT7)
 
 **## Repository URL**
 
-Private repository named in `repository.txt`.
+`https://github.com/anabiaarshad127-web/6CC545-CW1.git` (private repository).
 
 **## Immutable tag**
 

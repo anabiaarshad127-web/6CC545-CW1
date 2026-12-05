@@ -2,7 +2,7 @@
 
 **Week:** Week 10, Tasks 10.1 to 10.8 (CW2-AT5, CW2-AT6, CW2-AT7); final matrix in `docs/acceptance-matrix.md`
 
-**Repository URL:** Private repository named in `repository.txt`
+**Repository URL:** `https://github.com/anabiaarshad127-web/6CC545-CW1.git` (private repository)
 
 **Immutable tags:** `week10` 
 

@@ -2,7 +2,7 @@
 
 **Week:** Week 7, Tasks 7.1 to 7.8 (CW2-AT2; cleanup and cancellation support CW2-AT7)
 
-**Repository URL:** private repository named in `repository.txt`
+**Repository URL:** `https://github.com/anabiaarshad127-web/6CC545-CW1.git` (private repository)
 
 **Immutable tag:** `week07`
 
